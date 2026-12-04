@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, Check, CheckCircle2, ClipboardList, Info, Loader2, Plus, Search, Trash2, Users, Pencil, X } from "lucide-react";
 import FilterDropdown from "../components/dashboard/FilterDropdown";
 
-const API = "http://localhost:3000/api/performance";
-
+const API = "/api/performance";
 type Unit = {
   unit_id: number;
   unit_name: string;
