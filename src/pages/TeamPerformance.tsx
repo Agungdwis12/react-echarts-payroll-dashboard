@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TrendingUp, TrendingDown, Trophy, AlertTriangle, Target, RefreshCw, Search, Download,  Crown, Users, Clock3, Award, UserCheck, XCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, Trophy, AlertTriangle, Target, RefreshCw, Search, Download, Crown, Users, Clock3, Award, UserCheck, XCircle } from "lucide-react";
 
 import { getPerformanceAssessment, getPerformanceUnit, getPerformancePeriod } from "../services/dashboardService";
 
 import FilterDropdown from "../components/dashboard/FilterDropdown";
 
-import * as XLSX from "xlsx-js-style";// =========================================================
+import * as XLSX from "xlsx-js-style"; // =========================================================
 // TYPES
 // =========================================================
 
@@ -91,7 +91,6 @@ type Parameter = {
 
 type ScoreKey = "score_lateness" | "score_attendance" | "score_attitude" | "score_sla" | "score_payroll_accuracy" | "score_additional_work";
 
-
 type EmployeeAvatarProps = {
   name: string;
   imageUrl?: string | null;
@@ -117,7 +116,6 @@ function EmployeeAvatar({ name, imageUrl, className = "", style }: EmployeeAvata
     </div>
   );
 }
-
 
 // =========================================================
 // CONSTANTS
@@ -348,9 +346,9 @@ function TeamPerformance() {
 
       const allAssessments = results.flatMap((result) => result.assessments);
 
-      // Agregasi data PIC lintas periode:
-      // - skor dan final_score dirata-ratakan per PIC
-      // - data aktual dijumlahkan per PIC
+      // Agregasi data karyawan lintas periode:
+      // - skor dan final_score dirata-ratakan per karyawan
+      // - data aktual dijumlahkan per karyawan
       const groupedAssessments = new Map<string, PerformanceAssessment[]>();
       allAssessments.forEach((employee) => {
         const key = `${employee.employee_name.trim().toLowerCase()}_${employee.unit_name}`;
@@ -390,7 +388,7 @@ function TeamPerformance() {
         .sort((a, b) => toNumber(b.final_score) - toNumber(a.final_score))
         .map((employee, index) => ({ ...employee, ranking: index + 1 }));
 
-      // Ringkasan unit dihitung dari PIC unik yang sudah diagregasi,
+      // Ringkasan unit dihitung dari karyawan unik yang sudah diagregasi,
       // bukan rata-rata baris bulanan atau penjumlahan kategori bulanan.
       const groupedByUnit = new Map<string, PerformanceAssessment[]>();
       aggregatedAssessments.forEach((employee) => {
@@ -488,10 +486,10 @@ function TeamPerformance() {
     return dashboardAssessments.filter((item) => !query || item.employee_name.toLowerCase().includes(query)).map((employee, index) => ({ ...employee, ranking: index + 1 }));
   }, [dashboardAssessments, search]);
 
-  // Total PIC mengikuti jumlah PIC unik setelah filter Unit diterapkan.
+  // Total karyawan mengikuti jumlah karyawan unik setelah filter Unit diterapkan.
   const totalPIC = dashboardAssessments.length;
 
-  // KPI SLA dihitung dari total pekerjaan aktual seluruh PIC, bukan dari rata-rata score_sla atau nilai weighted SLA.
+  // KPI SLA dihitung dari total pekerjaan aktual seluruh karyawan, bukan dari rata-rata score_sla atau nilai weighted SLA.
   const getSlaCounts = (rows: PerformanceAssessment[]) =>
     rows.reduce(
       (totals, item) => ({
@@ -505,7 +503,7 @@ function TeamPerformance() {
   const hasSlaData = dashboardAssessments.length > 0 && dashboardAssessments.every((item) => item.total_sla_jobs !== null && item.total_sla_jobs !== undefined && item.completed_on_time !== null && item.completed_on_time !== undefined);
 
   // Data bulan sebelumnya harus mengikuti filter Unit yang sedang dipilih,
-  // agar perbandingan SLA memakai populasi PIC yang sama.
+  // agar perbandingan SLA memakai kelompok karyawan yang sama.
   const previousDashboardAssessments = useMemo(() => previousAssessments.filter((item) => selectedUnit === "All Units" || item.unit_name === selectedUnit), [previousAssessments, selectedUnit]);
 
   const hasPreviousSlaData =
@@ -575,15 +573,15 @@ function TeamPerformance() {
       .sort((a, b) => a.average - b.average)[0];
   }, [dashboardAssessments]);
 
-  // Jumlah PIC dengan Final Score minimal 80%
+  // Jumlah karyawan dengan Final Score minimal 80%
   const goodPICCount = useMemo(() => dashboardAssessments.filter((item) => toPercent(item.final_score) >= 80).length, [dashboardAssessments]);
 
   const lowestEmployee = useMemo(() => [...dashboardAssessments].sort((a, b) => toNumber(a.final_score) - toNumber(b.final_score))[0], [dashboardAssessments]);
 
-  // PIC dengan Final Score di bawah 80%
+  // Karyawan dengan Final Score di bawah 80%
   const belowTargetPICCount = dashboardAssessments.filter((item) => toPercent(item.final_score) < 80).length;
 
-  // Perubahan Final Score setiap PIC dibandingkan bulan sebelumnya.
+  // Perubahan Final Score setiap karyawan dibandingkan bulan sebelumnya.
   // Perbandingan hanya tersedia ketika satu bulan dan satu tahun dipilih.
   const performanceChanges = useMemo(() => {
     if (selectedMonth === "All" || selectedYear === "All" || !previousAssessments.length) {
@@ -608,13 +606,13 @@ function TeamPerformance() {
 
   const biggestIncrease = [...performanceChanges].sort((a, b) => b.change - a.change)[0];
 
-  // PIC dengan frekuensi keterlambatan tertinggi
+  // Karyawan dengan frekuensi keterlambatan tertinggi
   const highestLatePIC = [...dashboardAssessments].sort((a, b) => toNumber(b.late_frequency) - toNumber(a.late_frequency))[0];
 
-  // Total kesalahan payroll seluruh PIC
+  // Total kesalahan payroll seluruh karyawan
   const totalPayrollErrors = dashboardAssessments.reduce((sum, item) => sum + toNumber(item.incorrect_payroll), 0);
 
-  // PIC dengan kesalahan payroll terbanyak
+  // Karyawan dengan kesalahan payroll terbanyak
   const highestErrorPIC = [...dashboardAssessments].sort((a, b) => toNumber(b.incorrect_payroll) - toNumber(a.incorrect_payroll))[0];
 
   const highestErrorContribution = totalPayrollErrors > 0 && highestErrorPIC ? (toNumber(highestErrorPIC.incorrect_payroll) / totalPayrollErrors) * 100 : 0;
@@ -671,220 +669,217 @@ function TeamPerformance() {
 
   const isFilterActive = selectedUnit !== "All Units" || selectedMonth !== "All" || selectedYear !== "All";
 
+  const handleExportMatrix = () => {
+    if (!matrixAssessments.length) return;
 
-const handleExportMatrix = () => {
-  if (!matrixAssessments.length) return;
+    const headers = ["Nama Karyawan", "Jabatan", "Unit", ...PARAMETERS.flatMap((parameter) => [`${parameter.label} - Skor (%)`, `${parameter.label} - Data Aktual`]), "Nilai Akhir (%)", "Predikat"];
 
-  const headers = ["PIC", "Jabatan", "Unit", ...PARAMETERS.flatMap((parameter) => [`${parameter.label} - Skor (%)`, `${parameter.label} - Data Aktual`]), "Nilai Akhir (%)", "Predikat"];
+    const rows = matrixAssessments.map((employee) => {
+      const row: (string | number)[] = [employee.employee_name, employee.position || "Payroll", employee.unit_name];
 
-  const rows = matrixAssessments.map((employee) => {
-    const row: (string | number)[] = [employee.employee_name, employee.position || "Payroll", employee.unit_name];
-
-    PARAMETERS.forEach((parameter) => {
-      row.push(formatPercent(employee[parameter.scoreKey]), formatRawValue(parameter.key, employee));
-    });
-
-    row.push(formatPercent(employee.final_score), employee.predicate);
-
-    return row;
-  });
-
-  const worksheet = XLSX.utils.aoa_to_sheet([["MATRIKS KINERJA PIC PAYROLL"], [`Total PIC: ${matrixAssessments.length}`], [], headers, ...rows]);
-
-  const lastColumn = headers.length - 1;
-  const lastRow = rows.length + 3;
-
-  // Judul laporan
-  worksheet["A1"].s = {
-    font: {
-      bold: true,
-      sz: 16,
-      color: { rgb: "FFFFFF" },
-    },
-    fill: {
-      fgColor: { rgb: "14243D" },
-    },
-    alignment: {
-      vertical: "center",
-      horizontal: "left",
-    },
-  };
-
-  // Baris informasi
-  worksheet["A2"].s = {
-    font: {
-      italic: true,
-      sz: 10,
-      color: { rgb: "64748B" },
-    },
-  };
-
-  // Header tabel
-  for (let col = 0; col <= lastColumn; col++) {
-    const cellAddress = XLSX.utils.encode_cell({
-      r: 3,
-      c: col,
-    });
-
-    if (worksheet[cellAddress]) {
-      worksheet[cellAddress].s = {
-        font: {
-          bold: true,
-          color: { rgb: "FFFFFF" },
-          sz: 10,
-        },
-        fill: {
-          fgColor: { rgb: "1E3A5F" },
-        },
-        alignment: {
-          horizontal: "center",
-          vertical: "center",
-          wrapText: true,
-        },
-        border: {
-          top: { style: "thin", color: { rgb: "34445D" } },
-          bottom: { style: "medium", color: { rgb: "36B99A" } },
-          left: { style: "thin", color: { rgb: "D5DFEE" } },
-          right: { style: "thin", color: { rgb: "D5DFEE" } },
-        },
-      };
-    }
-  }
-
-  // Styling isi tabel
-  for (let row = 4; row <= lastRow; row++) {
-    for (let col = 0; col <= lastColumn; col++) {
-      const cellAddress = XLSX.utils.encode_cell({
-        r: row,
-        c: col,
+      PARAMETERS.forEach((parameter) => {
+        row.push(formatPercent(employee[parameter.scoreKey]), formatRawValue(parameter.key, employee));
       });
 
-      if (!worksheet[cellAddress]) continue;
+      row.push(formatPercent(employee.final_score), employee.predicate);
 
-      worksheet[cellAddress].s = {
-        font: {
-          name: "Arial",
-          sz: 10,
-          color: { rgb: "1E293B" },
-        },
-        fill: {
-          fgColor: {
-            rgb: row % 2 === 0 ? "F1F5F9" : "FFFFFF",
-          },
-        },
-        alignment: {
-          vertical: "center",
-          horizontal: col === 0 ? "left" : "center",
-          wrapText: true,
-        },
-        border: {
-          top: { style: "thin", color: { rgb: "E2E8F0" } },
-          bottom: { style: "thin", color: { rgb: "E2E8F0" } },
-          left: { style: "thin", color: { rgb: "E2E8F0" } },
-          right: { style: "thin", color: { rgb: "E2E8F0" } },
-        },
-      };
-    }
-  }
+      return row;
+    });
 
-  // Highlight kolom nilai akhir dan predikat
-  for (let row = 4; row <= lastRow; row++) {
-    [lastColumn - 1, lastColumn].forEach((col) => {
+    const worksheet = XLSX.utils.aoa_to_sheet([["MATRIKS KINERJA KARYAWAN PAYROLL OPERATION"], [`Total Karyawan: ${matrixAssessments.length}`], [], headers, ...rows]);
+
+    const lastColumn = headers.length - 1;
+    const lastRow = rows.length + 3;
+
+    // Judul laporan
+    worksheet["A1"].s = {
+      font: {
+        bold: true,
+        sz: 16,
+        color: { rgb: "FFFFFF" },
+      },
+      fill: {
+        fgColor: { rgb: "14243D" },
+      },
+      alignment: {
+        vertical: "center",
+        horizontal: "left",
+      },
+    };
+
+    // Baris informasi
+    worksheet["A2"].s = {
+      font: {
+        italic: true,
+        sz: 10,
+        color: { rgb: "64748B" },
+      },
+    };
+
+    // Header tabel
+    for (let col = 0; col <= lastColumn; col++) {
       const cellAddress = XLSX.utils.encode_cell({
-        r: row,
+        r: 3,
         c: col,
       });
 
       if (worksheet[cellAddress]) {
         worksheet[cellAddress].s = {
-          ...worksheet[cellAddress].s,
           font: {
             bold: true,
-            color: { rgb: "145B4D" },
+            color: { rgb: "FFFFFF" },
             sz: 10,
           },
           fill: {
-            fgColor: { rgb: "D1FAE5" },
+            fgColor: { rgb: "1E3A5F" },
+          },
+          alignment: {
+            horizontal: "center",
+            vertical: "center",
+            wrapText: true,
+          },
+          border: {
+            top: { style: "thin", color: { rgb: "34445D" } },
+            bottom: { style: "medium", color: { rgb: "36B99A" } },
+            left: { style: "thin", color: { rgb: "D5DFEE" } },
+            right: { style: "thin", color: { rgb: "D5DFEE" } },
           },
         };
       }
-    });
-  }
+    }
 
-  // Lebar kolom
-  worksheet["!cols"] = [{ wch: 25 }, { wch: 18 }, { wch: 22 }, ...PARAMETERS.flatMap(() => [{ wch: 16 }, { wch: 22 }]), { wch: 18 }, { wch: 18 }];
+    // Styling isi tabel
+    for (let row = 4; row <= lastRow; row++) {
+      for (let col = 0; col <= lastColumn; col++) {
+        const cellAddress = XLSX.utils.encode_cell({
+          r: row,
+          c: col,
+        });
 
-  // Tinggi baris
-  worksheet["!rows"] = [{ hpt: 30 }, { hpt: 20 }, { hpt: 8 }, { hpt: 35 }, ...rows.map(() => ({ hpt: 25 }))];
+        if (!worksheet[cellAddress]) continue;
 
-  // Filter dan freeze header
-  worksheet["!autofilter"] = {
-    ref: XLSX.utils.encode_range({
-      s: { r: 3, c: 0 },
-      e: { r: lastRow, c: lastColumn },
-    }),
+        worksheet[cellAddress].s = {
+          font: {
+            name: "Arial",
+            sz: 10,
+            color: { rgb: "1E293B" },
+          },
+          fill: {
+            fgColor: {
+              rgb: row % 2 === 0 ? "F1F5F9" : "FFFFFF",
+            },
+          },
+          alignment: {
+            vertical: "center",
+            horizontal: col === 0 ? "left" : "center",
+            wrapText: true,
+          },
+          border: {
+            top: { style: "thin", color: { rgb: "E2E8F0" } },
+            bottom: { style: "thin", color: { rgb: "E2E8F0" } },
+            left: { style: "thin", color: { rgb: "E2E8F0" } },
+            right: { style: "thin", color: { rgb: "E2E8F0" } },
+          },
+        };
+      }
+    }
+
+    // Highlight kolom nilai akhir dan predikat
+    for (let row = 4; row <= lastRow; row++) {
+      [lastColumn - 1, lastColumn].forEach((col) => {
+        const cellAddress = XLSX.utils.encode_cell({
+          r: row,
+          c: col,
+        });
+
+        if (worksheet[cellAddress]) {
+          worksheet[cellAddress].s = {
+            ...worksheet[cellAddress].s,
+            font: {
+              bold: true,
+              color: { rgb: "145B4D" },
+              sz: 10,
+            },
+            fill: {
+              fgColor: { rgb: "D1FAE5" },
+            },
+          };
+        }
+      });
+    }
+
+    // Lebar kolom
+    worksheet["!cols"] = [{ wch: 25 }, { wch: 18 }, { wch: 22 }, ...PARAMETERS.flatMap(() => [{ wch: 16 }, { wch: 22 }]), { wch: 18 }, { wch: 18 }];
+
+    // Tinggi baris
+    worksheet["!rows"] = [{ hpt: 30 }, { hpt: 20 }, { hpt: 8 }, { hpt: 35 }, ...rows.map(() => ({ hpt: 25 }))];
+
+    // Filter dan freeze header
+    worksheet["!autofilter"] = {
+      ref: XLSX.utils.encode_range({
+        s: { r: 3, c: 0 },
+        e: { r: lastRow, c: lastColumn },
+      }),
+    };
+
+    worksheet["!freeze"] = {
+      xSplit: 3,
+      ySplit: 4,
+    };
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Matriks Kinerja Karyawan");
+
+    XLSX.writeFile(workbook, "Matriks_Kinerja_Karyawan_Payroll_Operation.xlsx");
   };
-
-  worksheet["!freeze"] = {
-    xSplit: 3,
-    ySplit: 4,
-  };
-
-  const workbook = XLSX.utils.book_new();
-
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Matriks Kinerja PIC");
-
-  XLSX.writeFile(workbook, "Matriks_Kinerja_PIC_Payroll.xlsx");
-};
-
-
 
   // =======================================================
   // RENDER
   // =======================================================
-   if (loading) {
-      return (
-        <div className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-3 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-500/20 border-t-blue-400" />
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-3 text-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-500/20 border-t-blue-400" />
 
-          <div>
-            <p className="text-sm font-semibold text-slate-200">Memuat Dashboard Team Performance</p>
-            <p className="mt-1 text-[11px] text-slate-400">Sedang mengambil dan menyiapkan data...</p>
-          </div>
+        <div>
+          <p className="text-sm font-semibold text-slate-200">Memuat Dashboard Team Performance</p>
+          <p className="mt-1 text-[11px] text-slate-400">Sedang mengambil dan menyiapkan data...</p>
         </div>
-      );
-    }
-  
-    if (error) {
-      return (
-        <div className="flex min-h-[60vh] w-full items-center justify-center px-4 py-8">
-          <div className="w-full max-w-md rounded-2xl border border-rose-400/20 bg-gradient-to-br from-[#1d2a3b] to-[#172538] p-6 text-center shadow-[0_12px_28px_rgba(0,0,0,0.18)]">
-            {/* Error icon */}
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-rose-400/20 bg-rose-400/10">
-              <XCircle size={22} className="text-rose-400" />
-            </div>
-  
-            <h2 className="text-base font-bold text-slate-100">Dashboard Team Performance Gagal Dimuat</h2>
-  
-            <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-slate-400">Data dashboard belum berhasil diambil. Periksa koneksi internet atau coba muat ulang halaman.</p>
-  
-            <div className="mt-4 rounded-lg border border-rose-400/10 bg-rose-400/[0.05] p-3 text-left">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-rose-300">Detail Error</p>
-              <p className="break-words text-[11px] leading-relaxed text-slate-300">{error}</p>
-            </div>
-  
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg border border-blue-400/30 bg-blue-500/15 px-4 py-2.5 text-xs font-semibold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/25"
-            >
-              <RefreshCw size={13} />
-              Coba Muat Ulang
-            </button>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md rounded-2xl border border-rose-400/20 bg-gradient-to-br from-[#1d2a3b] to-[#172538] p-6 text-center shadow-[0_12px_28px_rgba(0,0,0,0.18)]">
+          {/* Error icon */}
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-rose-400/20 bg-rose-400/10">
+            <XCircle size={22} className="text-rose-400" />
           </div>
+
+          <h2 className="text-base font-bold text-slate-100">Dashboard Team Performance Gagal Dimuat</h2>
+
+          <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-slate-400">Data dashboard belum berhasil diambil. Periksa koneksi internet atau coba muat ulang halaman.</p>
+
+          <div className="mt-4 rounded-lg border border-rose-400/10 bg-rose-400/[0.05] p-3 text-left">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-rose-300">Detail Error</p>
+            <p className="break-words text-[11px] leading-relaxed text-slate-300">{error}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg border border-blue-400/30 bg-blue-500/15 px-4 py-2.5 text-xs font-semibold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/25"
+          >
+            <RefreshCw size={13} />
+            Coba Muat Ulang
+          </button>
         </div>
-      );
-    }
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-full w-full min-w-0 space-y-3 overflow-x-hidden rounded-2xl bg-[radial-gradient(circle_at_10%_0%,rgba(53,102,173,0.11),transparent_28%),radial-gradient(circle_at_90%_8%,rgba(48,190,132,0.06),transparent_24%),#0f1928] px-0 pb-5 pt-1 font-sans text-[#e9f0f7] sm:space-y-4 max-[768px]:rounded-none max-[768px]:pt-0">
@@ -892,7 +887,7 @@ const handleExportMatrix = () => {
       <header className="mb-3 flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0">
           <h1 className="text-lg font-extrabold tracking-tight text-slate-50 sm:text-xl">Team Performance</h1>
-          <p className="mt-1 text-[11px] text-slate-400">Monitoring dan evaluasi performa seluruh PIC payroll.</p>
+          <p className="mt-1 text-[11px] text-slate-400">Monitoring dan evaluasi performa seluruh karyawan payroll.</p>
         </div>
 
         <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-1.5 text-[10px] font-semibold text-emerald-300">
@@ -1060,14 +1055,14 @@ const handleExportMatrix = () => {
         <>
           {/* ================= KPI SUMMARY ================= */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {/* TOTAL PIC PAYROLL */}
+            {/* TOTAL KARYAWAN PAYROLL OPERATION */}
             <Card className="border-0 border-l-[3px] border-b-[3px] border-l-[#36B99A] border-b-[#36B99A] bg-[#1B2940] p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-medium text-[#A9B8CE]">Total PIC Payroll</p>
+                  <p className="text-[9px] font-medium text-[#A9B8CE]">Total Karyawan Payroll Operation</p>
                   <h2 className="mt-1 text-lg font-bold leading-tight text-white">
                     {totalPIC}
-                    <span className="ml-1 text-[10px] font-medium text-[#A9B8CE]">PIC</span>
+                    <span className="ml-1 text-[10px] font-medium text-[#A9B8CE]">Karyawan</span>
                   </h2>
                 </div>
                 <div className="shrink-0 rounded-md border border-[#36B99A]/30 bg-[#36B99A]/10 p-1.5">
@@ -1119,7 +1114,7 @@ const handleExportMatrix = () => {
                 </div>
               </div>
 
-              <p className="mt-1.5 truncate text-[8px] text-[#A9B8CE]">Rata-rata nilai akhir seluruh PIC</p>
+              <p className="mt-1.5 truncate text-[8px] text-[#A9B8CE]">Rata-rata nilai akhir seluruh karyawan</p>
 
               {/* PERBANDINGAN DENGAN PERIODE SEBELUMNYA */}
               <div className="mt-1.5">
@@ -1133,15 +1128,15 @@ const handleExportMatrix = () => {
               </div>
             </Card>
 
-            {/* PIC PERFORMA BAIK */}
+            {/* KARYAWAN BERKINERJA BAIK */}
             <Card className="border-0 border-l-[3px] border-b-[3px] border-l-[#D6A936] border-b-[#D6A936] bg-[#1B2940] p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-medium text-[#A9B8CE]">PIC Performa Baik</p>
+                  <p className="text-[9px] font-medium text-[#A9B8CE]">Karyawan Berkinerja Baik</p>
 
                   <h2 className="mt-1 text-lg font-bold leading-tight text-white">
                     {goodPICCount}
-                    <span className="ml-1 text-[10px] font-medium text-[#A9B8CE]">PIC</span>
+                    <span className="ml-1 text-[10px] font-medium text-[#A9B8CE]">Karyawan</span>
                   </h2>
                 </div>
 
@@ -1150,7 +1145,7 @@ const handleExportMatrix = () => {
                 </div>
               </div>
 
-              <p className="mt-1.5 truncate text-[8px] text-[#A9B8CE]">PIC dengan Final Score minimal 80%</p>
+              <p className="mt-1.5 truncate text-[8px] text-[#A9B8CE]">Karyawan dengan Final Score minimal 80%</p>
             </Card>
           </div>
 
@@ -1192,7 +1187,7 @@ const handleExportMatrix = () => {
                     <div className="mt-1.5 flex items-end justify-between gap-2">
                       <h2 className="text-lg font-bold leading-tight text-white">{formatPercent(unit.final_score)}</h2>
 
-                      <p className="text-[9px] text-[#A9B8CE]">{unit.jumlah_karyawan} PIC</p>
+                      <p className="text-[9px] text-[#A9B8CE]">{unit.jumlah_karyawan} Karyawan</p>
                     </div>
 
                     {/* TREND LINE */}
@@ -1213,7 +1208,7 @@ const handleExportMatrix = () => {
                         Terlemah:
                         <span className="font-medium text-white">
                           {weakest?.label ?? "-"}
-                          {weakest ? ` (${weakest.score.toFixed(0)}%)` : ""}
+                          {weakest ? ` (${weakest.score.toFixed(2).replace(".", ",")}%)` : ""}{" "}
                         </span>
                       </p>
                     </div>
@@ -1226,8 +1221,8 @@ const handleExportMatrix = () => {
           {/* PERFORMANCE MATRIX */}
           <Card>
             <SectionTitle
-              title="Parameter per PIC Payroll"
-              description={`Matriks skor PIC · ${matrixAssessments.length} PIC unik · Skor rata-rata dan data aktual akumulatif`}
+              title="Parameter Kinerja Karyawan Payroll Operation"
+              description={`Matriks skor karyawan · ${matrixAssessments.length} karyawan unik · Skor rata-rata dan data aktual akumulatif`}
               action={
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                   {/* SEARCH */}
@@ -1238,7 +1233,7 @@ const handleExportMatrix = () => {
                       type="text"
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Cari nama PIC..."
+                      placeholder="Cari nama karyawan..."
                       className="h-9 w-full rounded-lg border border-[#34445D] bg-[#101D35] py-1.5 pl-7 pr-8 text-[10px] text-white outline-none placeholder:text-[#6F82A0] focus:border-[#36B99A] sm:h-8 sm:w-40"
                     />
 
@@ -1264,7 +1259,7 @@ const handleExportMatrix = () => {
             />
 
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[9px] text-[#A9B8CE]">
-              <span className="rounded-md bg-[#263750] px-2 py-1">{matrixAssessments.length} PIC unik</span>
+              <span className="rounded-md bg-[#263750] px-2 py-1">{matrixAssessments.length} karyawan unik</span>
               <span>Skor: rata-rata periode terpilih</span>
               <span>·</span>
               <span>Data aktual: total periode terpilih</span>
@@ -1282,7 +1277,7 @@ const handleExportMatrix = () => {
 
                 <thead>
                   <tr className="border-b border-[#34445D]">
-                    <th className="sticky left-0 z-10 bg-[#101D35] px-3 py-2 text-xs font-medium text-[#A9B8CE]">PIC</th>
+                    <th className="sticky left-0 z-10 bg-[#101D35] px-3 py-2 text-xs font-medium text-[#A9B8CE]">Nama Karyawan</th>
 
                     {PARAMETERS.map((parameter) => (
                       <th key={parameter.key} className="bg-[#101D35] px-1 py-2 text-center">
@@ -1307,7 +1302,7 @@ const handleExportMatrix = () => {
                         onClick={() => setSelectedEmployee(employee)}
                         className={`cursor-pointer border-b border-[#34445D] transition-colors last:border-b-0 ${isSelected ? "bg-[#294461]" : "bg-[#172A44] hover:bg-[#233B59]"}`}
                       >
-                        {/* PIC */}
+                        {/* Karyawan */}
                         <td className={`sticky left-0 z-[1] border-l-[3px] bg-inherit px-3 py-2 ${isSelected ? "border-l-[#36B99A]" : "border-l-transparent"}`}>
                           <p className="truncate text-[13px] font-bold leading-tight text-white">{employee.employee_name}</p>
                           <p className="mt-0.5 truncate text-[11px] leading-tight text-[#A9B8CE]">
@@ -1358,7 +1353,7 @@ const handleExportMatrix = () => {
                   {!matrixAssessments.length && (
                     <tr>
                       <td colSpan={PARAMETERS.length + 2} className="py-8 text-center text-xs text-[#A9B8CE]">
-                        Tidak ada data PIC untuk filter yang dipilih.
+                        Tidak ada data karyawan untuk filter yang dipilih.
                       </td>
                     </tr>
                   )}
@@ -1389,17 +1384,17 @@ const handleExportMatrix = () => {
             </div>
           </Card>
 
-          {/* ================= TOP 3 PIC PAYROLL ================= */}
+          {/* ================= TOP 3 KARYAWAN PAYROLL OPERATION ================= */}
           <section className="min-w-0">
             <div className="rounded-xl border border-[#34445D] bg-[#1B2940] p-3 sm:p-4">
               {/* HEADER & KRITERIA */}
               <div className="mb-3">
                 <div className="flex items-center gap-2">
                   <Trophy size={15} className="text-[#D6A936]" />
-                  <h2 className="text-xs font-bold text-white">Top 3 PIC Payroll</h2>
+                  <h2 className="text-xs font-bold text-white">Top 3 Karyawan Payroll Operation</h2>
                 </div>
 
-                <p className="mt-1 text-[10px] leading-relaxed text-[#A9B8CE]">Peringkat ditentukan berdasarkan Final Score tertinggi dari enam parameter penilaian kinerja PIC Payroll.</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-[#A9B8CE]">Peringkat ditentukan berdasarkan Final Score tertinggi dari enam parameter penilaian kinerja karyawan Payroll Operation.</p>
               </div>
 
               {/* PARAMETER BOBOT */}
@@ -1424,7 +1419,7 @@ const handleExportMatrix = () => {
 
               {/* TOP 3 PROFILE */}
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold text-white">Peringkat PIC Payroll</p>
+                <p className="text-[10px] font-semibold text-white">Peringkat Karyawan Payroll Operation</p>
                 <p className="text-[9px] text-[#A9B8CE]">Berdasarkan Final Score</p>
               </div>
 
@@ -1526,7 +1521,7 @@ const handleExportMatrix = () => {
 
                         {change !== null && (
                           <span className={`text-[9px] font-semibold ${change > 0 ? "text-[#36B99A]" : change < 0 ? "text-red-400" : "text-[#A9B8CE]"}`}>
-                            {change > 0 ? "▲" : change < 0 ? "▼" : "–"} {Math.abs(change).toFixed(1).replace(".", ",")} poin
+                            {change > 0 ? "▲" : change < 0 ? "▼" : "–"} {Math.abs(change).toFixed(2).replace(".", ",")} poin
                           </span>
                         )}
                       </div>
@@ -1557,7 +1552,7 @@ const handleExportMatrix = () => {
                   );
                 })}
 
-                {!topThreePerformers.length && <div className="col-span-full rounded-lg border border-[#34445D] p-5 text-center text-xs text-[#A9B8CE]">Belum ada data Top 3 PIC untuk periode ini.</div>}
+                {!topThreePerformers.length && <div className="col-span-full rounded-lg border border-[#34445D] p-5 text-center text-xs text-[#A9B8CE]">Belum ada data Top 3 karyawan untuk periode ini.</div>}
               </div>
 
               {/* KETERANGAN */}
@@ -1571,7 +1566,7 @@ const handleExportMatrix = () => {
           {/* TOP 5 LEFT + EMPLOYEE DETAIL RIGHT */}
           <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
             <Card className="min-w-0 p-2.5 sm:p-3">
-              <SectionTitle title="Peringkat 5 Besar PIC" description="Berdasarkan nilai akhir pada periode terpilih · klik nama untuk melihat rincian" />
+              <SectionTitle title="Peringkat 5 Besar Karyawan" description="Berdasarkan nilai akhir pada periode terpilih · klik nama untuk melihat rincian" />
               <div className="space-y-2">
                 {topPerformers.map((employee, index) => {
                   const isSelected = selectedEmployee?.employee_name === employee.employee_name;
@@ -1611,7 +1606,7 @@ const handleExportMatrix = () => {
 
             <Card className="min-w-0 p-2.5 sm:p-3">
               <SectionTitle
-                title="Rincian PIC"
+                title="Rincian Karyawan"
                 description="Skor setiap parameter dibandingkan dengan rata-rata seluruh tim"
                 action={selectedEmployee ? <span className="rounded-full border border-[#34445D] bg-[#101D35] px-2 py-1 text-[9px] text-[#A9B8CE]">{selectedEmployee.unit_name}</span> : undefined}
               />
@@ -1655,13 +1650,13 @@ const handleExportMatrix = () => {
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#34445D] pt-3">
                     <div className="flex items-center gap-2 text-[9px] text-[#A9B8CE]">
-                      <span className="h-2 w-2 rounded-full bg-[#36B99A]" /> Skor PIC <span className="ml-2 h-3 w-[2px] bg-[#DCE6F2]" /> Rata-rata seluruh tim
+                      <span className="h-2 w-2 rounded-full bg-[#36B99A]" /> Skor Karyawan <span className="ml-2 h-3 w-[2px] bg-[#DCE6F2]" /> Rata-rata seluruh tim
                     </div>
                     <p className="text-[9px] text-[#A9B8CE]">Bobot penilaian mengikuti parameter</p>
                   </div>
                 </>
               ) : (
-                <div className="py-10 text-center text-xs text-[#A9B8CE]">Pilih PIC dari daftar peringkat untuk melihat rincian.</div>
+                <div className="py-10 text-center text-xs text-[#A9B8CE]">Pilih karyawan dari daftar peringkat untuk melihat rincian.</div>
               )}
             </Card>
           </div>
@@ -1693,17 +1688,17 @@ const handleExportMatrix = () => {
                 </div>
 
                 <p className="mt-2 text-[10px] text-[#A9B8CE]">
-                  {belowTargetPICCount} dari {totalPIC} PIC memiliki Final Score di bawah 80%.
+                  {belowTargetPICCount} dari {totalPIC} karyawan memiliki Final Score di bawah 80%.
                 </p>
 
-                <p className="mt-2 text-[10px] font-semibold text-white">Aksi: evaluasi PIC yang belum mencapai target performa.</p>
+                <p className="mt-2 text-[10px] font-semibold text-white">Aksi: evaluasi karyawan yang belum mencapai target performa.</p>
               </Card>
 
-              {/* 2. PIC PERLU PERHATIAN */}
+              {/* 2. KARYAWAN PERLU PERHATIAN */}
               <Card className="border-l-[3px] border-l-red-400 bg-[#1B2940] p-3">
                 <div className="flex items-center gap-2">
                   <Target size={14} className="text-red-400" />
-                  <p className="text-[11px] font-semibold text-white">PIC Perlu Perhatian</p>
+                  <p className="text-[11px] font-semibold text-white">Karyawan Perlu Perhatian</p>
                 </div>
 
                 {lowestEmployee ? (
@@ -1718,11 +1713,11 @@ const handleExportMatrix = () => {
                     </p>
 
                     <button onClick={() => setSelectedEmployee(lowestEmployee)} className="mt-2 text-[10px] font-semibold text-[#36B99A] hover:underline">
-                      Lihat rincian PIC →
+                      Lihat rincian karyawan →
                     </button>
                   </>
                 ) : (
-                  <p className="mt-3 text-[10px] text-[#A9B8CE]">Belum tersedia data PIC.</p>
+                  <p className="mt-3 text-[10px] text-[#A9B8CE]">Belum tersedia data karyawan.</p>
                 )}
               </Card>
 
@@ -1746,7 +1741,7 @@ const handleExportMatrix = () => {
                       {biggestIncrease.change.toFixed(2).replace(".", ",")} poin)
                     </p>
 
-                    <p className="mt-2 text-[10px] font-semibold text-white">Aksi: evaluasi penyebab perubahan performa PIC.</p>
+                    <p className="mt-2 text-[10px] font-semibold text-white">Aksi: evaluasi penyebab perubahan performa karyawan.</p>
                   </>
                 ) : (
                   <p className="mt-3 text-[10px] text-[#A9B8CE]">Perbandingan tersedia jika satu bulan dan tahun dipilih serta data bulan sebelumnya tersedia.</p>
@@ -1766,7 +1761,7 @@ const handleExportMatrix = () => {
 
                     <h3 className="mt-1 text-xl font-bold text-amber-300">{weakestParameter.average.toFixed(2).replace(".", ",")}%</h3>
 
-                    <p className="mt-2 text-[10px] text-[#A9B8CE]">Rata-rata skor parameter dari seluruh PIC.</p>
+                    <p className="mt-2 text-[10px] text-[#A9B8CE]">Rata-rata skor parameter dari seluruh karyawan.</p>
 
                     <p className="mt-2 text-[10px] font-semibold text-white">Aksi: fokuskan evaluasi dan peningkatan pada parameter ini.</p>
                   </>

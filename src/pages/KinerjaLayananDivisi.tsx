@@ -431,9 +431,23 @@ const uniqueSorted = (values: Array<string | null | undefined>): string[] => {
   return [...uniqueMap.values()].sort((a, b) => a.localeCompare(b, "id"));
 };
 
-const getComparisonColors = (years: string[], _comparisonData: ComparisonMonthlyPoint[], _metric: "transaksi" | "sdm" | "nominal" | "sla", color: string, _olderColors: string[]): string[] => {
-  // Semua tahun memakai warna metrik yang sama agar perbandingan fokus pada tinggi batang.
-  return years.map(() => color);
+const getComparisonColors = (
+  years: string[],
+  _comparisonData: ComparisonMonthlyPoint[],
+  _metric: "transaksi" | "sdm" | "nominal" | "sla",
+  latestColor: string,
+  olderColors: string[],
+): string[] => {
+  // Tahun terbaru memakai warna solid, sedangkan tahun sebelumnya memakai warna soft.
+  const sortedYears = [...years].sort((a, b) => Number(a) - Number(b));
+  const latestYear = sortedYears[sortedYears.length - 1];
+
+  return years.map((year) => {
+    if (year === latestYear) return latestColor;
+
+    const olderYearIndex = sortedYears.indexOf(year);
+    return olderColors[olderYearIndex] ?? olderColors[0] ?? latestColor;
+  });
 };
 
 const CHART_AXIS_COLOR = "#b8c6d6";
@@ -500,7 +514,7 @@ const chartBaseOptions = (categories: string[], comparison = false, percent = fa
     padding: {
       left: 8,
       right: 8,
-      top: comparison ? 0 : 4,
+      top: comparison ? 12 : 4,
       bottom: 0,
     },
     xaxis: { lines: { show: false } },
@@ -537,14 +551,16 @@ const chartBaseOptions = (categories: string[], comparison = false, percent = fa
     show: comparison,
     position: "top",
     horizontalAlign: "right",
-    fontSize: "9px",
+    floating: false,
+    fontSize: "10px",
+    fontWeight: 600,
     labels: { colors: CHART_AXIS_COLOR },
     markers: {
       size: 4,
       strokeWidth: 2,
     },
-    itemMargin: { horizontal: 6, vertical: 0 },
-    offsetY: 16,
+    itemMargin: { horizontal: 8, vertical: 3 },
+    offsetY: 0,
   },
   tooltip: {
     theme: "dark",
@@ -605,35 +621,6 @@ const createBarChart = (monthlyData: MonthlyPoint[], name: string, values: numbe
   };
 };
 
-const createYearTooltipHtml = (years: string[], rowsByYear: Array<Array<{ label: string; value: string; color: string; kind: "bar" | "line" }>>, title: string): string => {
-  const cards = years
-    .map((year, index) => {
-      const rows = rowsByYear[index] ?? [];
-      return `
-      <div style="min-width:0;flex:1;border:1px solid rgba(148,163,184,.18);border-radius:8px;padding:7px 8px;background:rgba(15,23,42,.58);">
-        <div style="font-size:9px;font-weight:800;letter-spacing:.2px;color:#f1f5f9;padding-bottom:6px;margin-bottom:5px;border-bottom:1px solid rgba(148,163,184,.14);">${year}</div>
-        ${rows
-          .map(
-            (row) => `
-          <div style="display:flex;align-items:center;gap:6px;padding:3px 0;font-size:8px;color:#cbd5e1;">
-            <span style="display:inline-block;width:${row.kind === "line" ? "11px" : "8px"};height:${row.kind === "line" ? "3px" : "8px"};flex:0 0 ${row.kind === "line" ? "11px" : "8px"};border-radius:${row.kind === "line" ? "3px" : "50%"};background:${row.color};"></span>
-            <span style="flex:1;"></span>
-            <strong style="font-size:8px;font-weight:700;color:#f1f5f9;white-space:nowrap;font-variant-numeric:tabular-nums;">${row.value}</strong>
-          </div>`,
-          )
-          .join("")}
-      </div>`;
-    })
-    .join("");
-
-  return `<div style="box-sizing:border-box;width:100%;min-width:220px;max-width:286px;background:#0b1220;color:#e2e8f0;border:1px solid rgba(148,163,184,.2);border-radius:11px;padding:8px 9px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-family:inherit;">
-    <div style="display:flex;align-items:center;justify-content:flex-start;margin-bottom:7px;">
-      <span style="font-size:9px;font-weight:800;color:#f8fafc;">${title}</span>
-    </div>
-    <div style="display:flex;gap:6px;align-items:stretch;">${cards}</div>
-  </div>`;
-};
-
 const createComparisonBarChart = (
   labels: string[],
   years: string[],
@@ -647,7 +634,7 @@ const createComparisonBarChart = (
   const options = chartBaseOptions(labels, true);
   const seriesColors = getComparisonColors(years, comparisonData, metric, latestColor, olderColors);
   const series = years.map((year) => ({
-    name: `${name} ${year}`,
+    name: year,
     group: year,
     data: comparisonData.map((item) => item.values[year]?.[metric] ?? 0),
   }));
@@ -661,7 +648,7 @@ const createComparisonBarChart = (
         ...options.plotOptions,
         bar: {
           ...options.plotOptions?.bar,
-          columnWidth: "68%",
+          columnWidth: labels.length >= 10 ? "88%" : labels.length >= 7 ? "78%" : "68%",
           borderRadius: 4,
           borderRadiusApplication: "end",
         },
@@ -674,7 +661,7 @@ const createComparisonBarChart = (
         custom: ({ series: tooltipSeries, dataPointIndex, w }: any) => {
           const month = String(w.globals.labels[dataPointIndex] ?? "");
           const rows = years.map((year, index) => {
-            const seriesIndex = w.globals.seriesNames.findIndex((seriesName: string) => String(seriesName).endsWith(` ${year}`));
+            const seriesIndex = w.globals.seriesNames.findIndex((seriesName: string) => String(seriesName) === year);
             const value = seriesIndex >= 0 ? Number(tooltipSeries[seriesIndex]?.[dataPointIndex] ?? 0) : 0;
             return {
               label: `${name} ${year}`,
@@ -696,7 +683,7 @@ const createComparisonSlaChart = (labels: string[], years: string[], comparisonD
   const options = chartBaseOptions(labels, true, true);
   const seriesColors = getComparisonColors(years, comparisonData, "sla", "#F59E0B", ["#FDE68A", "#FCD34D", "#FBBF24", "#FCD34D"]);
   const series = years.map((year) => ({
-    name: `SLA ${year}`,
+    name: year,
     group: year,
     data: comparisonData.map((item) => {
       const value = item.values[year]?.sla;
@@ -711,7 +698,7 @@ const createComparisonSlaChart = (labels: string[], years: string[], comparisonD
       colors: seriesColors,
       plotOptions: {
         ...options.plotOptions,
-        bar: { ...options.plotOptions?.bar, columnWidth: "68%", borderRadius: 4, borderRadiusApplication: "end" },
+        bar: { ...options.plotOptions?.bar, columnWidth: labels.length >= 10 ? "88%" : labels.length >= 7 ? "78%" : "68%", borderRadius: 4, borderRadiusApplication: "end" },
       },
       stroke: { show: true, width: 1.2, colors: years.map(() => "#1b2839") },
       tooltip: {
@@ -721,7 +708,7 @@ const createComparisonSlaChart = (labels: string[], years: string[], comparisonD
         custom: ({ series: tooltipSeries, dataPointIndex, w }: any) => {
           const month = String(w.globals.labels[dataPointIndex] ?? "");
           const rows = years.map((year, index) => {
-            const seriesIndex = w.globals.seriesNames.findIndex((seriesName: string) => String(seriesName).endsWith(` ${year}`));
+            const seriesIndex = w.globals.seriesNames.findIndex((seriesName: string) => String(seriesName) === year);
             const value = seriesIndex >= 0 ? Number(tooltipSeries[seriesIndex]?.[dataPointIndex] ?? 0) : 0;
             return {
               label: `SLA ${year}`,
@@ -745,36 +732,74 @@ const createSdmNominalComboChart = (
   comparisonYears: string[],
   comparisonData: ComparisonMonthlyPoint[],
   isYearComparison: boolean,
+  historicalMonthlyNominal: Map<string, number>,
 ): { options: ApexOptions; series: ApexAxisChartSeries } => {
   const categories = isYearComparison ? comparisonLabels : displayedData.map((item) => item.label);
   const years = isYearComparison ? comparisonYears : [""];
+  const yearSuffix = (year: string) => (year ? ` ${year}` : "");
+  const percentChange = (current: number | null | undefined, previous: number | null | undefined): number | null => {
+    if (current == null || previous == null || previous === 0) return null;
+    return Number((((current - previous) / Math.abs(previous)) * 100).toFixed(2));
+  };
 
-  const sdmSeriesNames = years.map((year) => (year ? `SDM ${year}` : "SDM Diproses"));
-  const nominalSeriesNames = years.map((year) => (year ? `Nominal ${year}` : "Total Nominal"));
-
-  // Kelompokkan seluruh seri batang SDM secara berurutan agar ApexCharts
-  // menempatkan 2025 dan 2026 berdampingan dalam satu kategori bulan.
-  // Tidak perlu seri spacer: spacer justru membuat jarak ant batang terlalu lebar.
-  const sdmColumnSeries = years.map((year) => ({
-    name: year ? `SDM ${year}` : "SDM Diproses",
+  // Semua metrik ditampilkan sebagai batang, kecuali persentase perubahan nominal
+  // yang ditampilkan sebagai garis berdasarkan nominal bulan sebelumnya.
+  const sdmSeries = years.map((year) => ({
+    name: `SDM Diproses${yearSuffix(year)}`,
     type: "column" as const,
-    data: isYearComparison ? comparisonData.map((item) => item.values[year]?.sdm ?? null) : displayedData.map((item) => item.sdm),
+    data: isYearComparison
+      ? comparisonData.map((item) => item.values[year]?.sdm ?? null)
+      : displayedData.map((item) => item.sdm),
   }));
 
-  const sdmSlotCount = years.length;
-
-  const nominalLineSeries = years.map((year) => ({
-    name: year ? `Nominal ${year}` : "Nominal",
-    type: "line" as const,
-    data: isYearComparison ? comparisonData.map((item) => item.values[year]?.nominal ?? null) : displayedData.map((item) => item.nominal),
+  const nominalSeries = years.map((year) => ({
+    name: `Total Nominal${yearSuffix(year)}`,
+    type: "column" as const,
+    data: isYearComparison
+      ? comparisonData.map((item) => item.values[year]?.nominal ?? null)
+      : displayedData.map((item) => item.nominal),
   }));
 
-  const series = [...sdmColumnSeries, ...nominalLineSeries] as ApexAxisChartSeries;
+  const percentageSeries = years.map((year) => {
+    const nominalValues = isYearComparison
+      ? comparisonData.map((item) => item.values[year]?.nominal ?? null)
+      : displayedData.map((item) => item.nominal);
 
+    return {
+      name: `Perubahan Nominal${yearSuffix(year)}`,
+      type: "line" as const,
+      data: nominalValues.map((value, index) => {
+        const monthIndex = isYearComparison
+          ? MONTHS.findIndex((month) => month.slice(0, 3) === comparisonLabels[index])
+          : Number(displayedData[index]?.month.slice(5, 7)) - 1;
+        const yearNumber = Number(year || displayedData[index]?.month.slice(0, 4));
+        const previousDate = new Date(yearNumber, monthIndex - 1, 1);
+        const previousKey = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}`;
+        const previousNominal = historicalMonthlyNominal.get(previousKey);
+        return percentChange(value, previousNominal);
+      }),
+    };
+  });
+
+  const series = [...sdmSeries, ...nominalSeries, ...percentageSeries] as ApexAxisChartSeries;
   const baseOptions = chartBaseOptions(categories, isYearComparison);
-  // Tahun terbaru yang benar-benar memiliki data memakai warna solid.
-  // Tahun sebelumnya memakai variasi warna lebih lembut, konsisten untuk SDM dan nominal.
-  const seriesColors = isYearComparison ? years.map(() => "#0891B2").concat(years.map(() => "#22C55E")) : ["#0891B2", "#22C55E"];
+  const olderSdmColors = ["#0891B2", "#0E7490", "#155E75", "#164E63"];
+  const olderNominalColors = ["#16A34A", "#15803D", "#166534", "#14532D"];
+  const olderPercentColors = ["#F59E0B", "#D97706", "#B45309", "#92400E"];
+  const colorForYears = (latest: string, older: string[]) => {
+    const sortedYears = [...years].sort((a, b) => Number(a) - Number(b));
+    const latestYear = sortedYears[sortedYears.length - 1];
+    return years.map((year) => year === latestYear ? latest : older[sortedYears.indexOf(year) % older.length]);
+  };
+  const seriesColors = [
+    ...(isYearComparison ? colorForYears("#0891B2", olderSdmColors) : ["#0891B2"]),
+    ...(isYearComparison ? colorForYears("#22C55E", olderNominalColors) : ["#22C55E"]),
+    ...(isYearComparison ? colorForYears("#F59E0B", olderPercentColors) : ["#F59E0B"]),
+  ];
+  const sdmNames = sdmSeries.map((item) => item.name);
+  const nominalNames = nominalSeries.map((item) => item.name);
+  const percentageNames = percentageSeries.map((item) => item.name);
+  const formatPercent = (value: number | null | undefined) => value == null ? "-" : `${value > 0 ? "+" : ""}${value.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
 
   return {
     options: {
@@ -782,11 +807,9 @@ const createSdmNominalComboChart = (
       chart: {
         ...baseOptions.chart,
         type: "line",
-        ...(isYearComparison ? { stacked: false } : {}),
         width: "100%",
         redrawOnParentResize: true,
         redrawOnWindowResize: true,
-        // Chart hanya untuk melihat data: nonaktifkan zoom, pan, dan selection.
         toolbar: { show: false },
         zoom: { enabled: false },
         selection: { enabled: false },
@@ -804,8 +827,7 @@ const createSdmNominalComboChart = (
         bar: {
           ...baseOptions.plotOptions?.bar,
           horizontal: false,
-          // Lebar 68% memberi jarak yang lebih nyaman antarbatang tanpa membuatnya terlalu kurus.
-          columnWidth: !isYearComparison ? "52%" : "68%",
+          columnWidth: isYearComparison ? "68%" : "52%",
           borderRadius: 4,
           borderRadiusApplication: "end",
           hideZeroBarsWhenGrouped: true,
@@ -813,50 +835,50 @@ const createSdmNominalComboChart = (
       },
       stroke: {
         curve: "straight",
-        // Garis tepi berwarna background memisahkan SDM 2025 dan 2026
-        // tanpa mengurangi lebar batang. Garis nominal tetap hijau.
-        width: isYearComparison ? [...years.map(() => 2), ...years.map(() => 3)] : [0, 3],
-        colors: isYearComparison ? [...years.map(() => "#1b2839"), ...years.map(() => "#22C55E")] : ["#0891B2", "#22C55E"],
-        dashArray: years.map(() => 0).concat(years.map(() => 0)),
+        width: [...years.map(() => 0), ...years.map(() => 0), ...years.map(() => 2.5)],
         lineCap: "round",
       },
+      dataLabels: {
+        enabled: true,
+        enabledOnSeries: years.map((_, index) => years.length * 2 + index),
+        formatter: (value: number) => value == null || !Number.isFinite(value) ? "" : `${value > 0 ? "+" : ""}${value.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`,
+        style: { fontSize: "10px", fontWeight: 700, colors: ["#FBBF24"] },
+        background: { enabled: true, foreColor: "#111827", borderRadius: 3, padding: 3, opacity: 0.9, borderWidth: 0 },
+        offsetY: -8,
+      },
       markers: {
-        size: isYearComparison ? [...years.map(() => 0), ...years.map(() => 5)] : [0, 5],
+        size: [...years.map(() => 0), ...years.map(() => 0), ...years.map(() => 4)],
         strokeWidth: 2,
         strokeColors: "#192638",
         hover: { size: 7 },
       },
-      fill: {
-        type: "solid",
-        opacity: isYearComparison ? [...years.map(() => 1), ...years.map(() => 1)] : [1, 1],
-      },
+      fill: { type: "solid", opacity: 1 },
       yaxis: [
         {
-          seriesName: sdmSeriesNames,
-          title: {
-            text: "Jumlah SDM",
-            style: { color: CHART_AXIS_COLOR, fontSize: "10px", fontWeight: 500 },
-          },
+          seriesName: sdmNames,
+          title: { text: "Jumlah SDM", style: { color: CHART_AXIS_COLOR, fontSize: "10px", fontWeight: 500 } },
           min: 0,
           forceNiceScale: true,
-          labels: {
-            formatter: (value: number) => formatNumber(value),
-            style: { colors: "#b8c6d6", fontSize: "9px" },
-          },
+          labels: { formatter: (value: number) => formatNumber(value), style: { colors: "#b8c6d6", fontSize: "9px" } },
         },
         {
-          seriesName: nominalSeriesNames,
+          seriesName: nominalNames,
           opposite: true,
-          title: {
-            text: "Total Nominal (Rp)",
-            style: { color: CHART_AXIS_COLOR, fontSize: "10px", fontWeight: 600 },
-          },
+          title: { text: "Total Nominal (Rp)", style: { color: CHART_AXIS_COLOR, fontSize: "10px", fontWeight: 600 } },
           min: 0,
           forceNiceScale: true,
-          labels: {
-            formatter: (value: number) => formatCompactRupiah(value),
-            style: { colors: "#b8c6d6", fontSize: "9px" },
-          },
+          labels: { formatter: (value: number) => formatCompactRupiah(value), style: { colors: "#b8c6d6", fontSize: "9px" } },
+        },
+        {
+          seriesName: percentageNames,
+          opposite: true,
+          show: false,
+          min: undefined,
+          forceNiceScale: true,
+          title: { text: "" },
+          labels: { show: false },
+          axisBorder: { show: false },
+          axisTicks: { show: false },
         },
       ],
       tooltip: {
@@ -864,40 +886,21 @@ const createSdmNominalComboChart = (
         shared: true,
         intersect: false,
         custom: ({ series: tooltipSeries, dataPointIndex }: any) => {
-          if (!isYearComparison) {
-            const sdmValue = tooltipSeries?.[0]?.[dataPointIndex];
-            const nominalValue = tooltipSeries?.[1]?.[dataPointIndex];
-            return createCompactTooltipHtml(categories[dataPointIndex] ?? "", [
-              { label: "", value: sdmValue == null ? "-" : formatNumber(Number(sdmValue)), color: "#0891B2", kind: "bar" },
-              { label: "", value: nominalValue == null ? "-" : formatNominalTooltip(Number(nominalValue)), color: "#22C55E", kind: "line" },
-            ]);
-          }
-          const rows = years.map((_, yearIndex) => {
-            const sdmValue = tooltipSeries?.[yearIndex]?.[dataPointIndex];
-            const nominalValue = tooltipSeries?.[sdmSlotCount + yearIndex]?.[dataPointIndex];
-            return [
-              { label: "", value: sdmValue == null ? "-" : formatNumber(Number(sdmValue)), color: "#0891B2", kind: "bar" as const },
-              { label: "", value: nominalValue == null ? "-" : formatNominalTooltip(Number(nominalValue)), color: "#22C55E", kind: "line" as const },
-            ];
+          const rows: Array<{ label: string; value: string; color: string; kind?: "bar" | "line" }> = [];
+          years.forEach((year, index) => {
+            const sdmValue = tooltipSeries?.[index]?.[dataPointIndex];
+            const nominalValue = tooltipSeries?.[years.length + index]?.[dataPointIndex];
+            const percentValue = tooltipSeries?.[years.length * 2 + index]?.[dataPointIndex];
+            rows.push(
+              { label: `SDM${yearSuffix(year)}`, value: sdmValue == null ? "-" : formatNumber(Number(sdmValue)), color: seriesColors[index], kind: "bar" },
+              { label: `Nominal${yearSuffix(year)}`, value: nominalValue == null ? "-" : formatNominalTooltip(Number(nominalValue)), color: seriesColors[years.length + index], kind: "bar" },
+              { label: `Perubahan nominal${yearSuffix(year)}`, value: formatPercent(percentValue == null ? null : Number(percentValue)), color: seriesColors[years.length * 2 + index], kind: "line" },
+            );
           });
-          return createYearTooltipHtml(years, rows, categories[dataPointIndex] ?? "");
-        },
-        y: {
-          formatter: (value, opts) => {
-            const seriesIndex = opts?.seriesIndex ?? -1;
-            const seriesName = String((series[seriesIndex] as { name?: string })?.name ?? "");
-            return seriesName.startsWith("SDM") ? formatNumber(Number(value ?? 0)) : formatNominalTooltip(Number(value ?? 0));
-          },
+          return createCompactTooltipHtml(categories[dataPointIndex] ?? "", rows);
         },
       },
-      legend: {
-        ...baseOptions.legend,
-        show: true,
-        position: "top",
-        horizontalAlign: "right",
-        fontSize: "10px",
-        itemMargin: { horizontal: 8, vertical: 3 },
-      },
+      legend: { ...baseOptions.legend, show: true, position: "top", horizontalAlign: "right", fontSize: "10px", itemMargin: { horizontal: 8, vertical: 3 } },
     },
     series,
   };
@@ -950,27 +953,34 @@ const KinerjaLayananDivisi: React.FC = () => {
   useEffect(() => {
     let active = true;
     let isFirstLoad = true;
+    let isFetching = false;
 
     const loadData = async () => {
+      // Hindari request yang saling tumpang tindih dari interval dan visibilitychange.
+      if (isFetching) return;
+      isFetching = true;
+
       try {
         if (active && isFirstLoad) {
           setLoading(true);
         }
 
-        setError("");
-
         const result = await getMasterDetailDivisi();
 
         if (active) {
           setData((result || []) as PayrollRow[]);
+          setError("");
         }
       } catch (err) {
         console.error("Gagal memuat data kinerja layanan:", err);
 
-        if (active && isFirstLoad) {
-          setError("Gagal mengambil data dashboard.");
+        if (active) {
+          setData([]);
+          setError("Gagal mengambil data dashboard. API mengalami error atau timeout.");
         }
       } finally {
+        isFetching = false;
+
         if (active && isFirstLoad) {
           setLoading(false);
           isFirstLoad = false;
@@ -1133,11 +1143,17 @@ const KinerjaLayananDivisi: React.FC = () => {
   const isYearComparison = tahun.length > 1;
   const comparisonYears = useMemo(() => [...tahun].sort((a, b) => Number(a) - Number(b)), [tahun]);
 
-  // Pilihan bulan yang eksplisit selalu menjadi acuan chart.
-  // Jika bulan tidak dipilih, gunakan 8 bulan terbaru dari tahun paling baru
-  // yang dipilih (atau tahun paling baru yang tersedia pada mode default).
+  // Jika seluruh bulan dipilih, chart selalu menampilkan Januari–Desember.
+  // Jika hanya sebagian bulan dipilih, chart mengikuti pilihan tersebut.
+  // Tanpa pilihan bulan, mode perbandingan menampilkan bulan yang tersedia.
+  const allMonthsSelected = bulan.length === MONTHS.length;
+
   const comparisonMonthIndexes = useMemo(() => {
-    // Jika bulan dipilih secara manual, ikuti pilihan bulan tersebut.
+    if (allMonthsSelected) {
+      return MONTHS.map((_, index) => index);
+    }
+
+    // Jika beberapa bulan dipilih secara manual, ikuti pilihan tersebut.
     if (bulan.length > 0) {
       return MONTHS.map((month, index) => (bulan.includes(month) ? index : -1)).filter((index) => index >= 0);
     }
@@ -1163,7 +1179,7 @@ const KinerjaLayananDivisi: React.FC = () => {
     }
 
     return [];
-  }, [filteredData, comparisonYears, bulan]);
+  }, [filteredData, comparisonYears, bulan, allMonthsSelected]);
   const comparisonLabels = useMemo(() => comparisonMonthIndexes.map((monthIndex) => MONTHS[monthIndex].slice(0, 3)), [comparisonMonthIndexes]);
 
   // Agregasi per bulan kalender untuk setiap tahun pada mode perbandingan.
@@ -1233,12 +1249,36 @@ const KinerjaLayananDivisi: React.FC = () => {
   const endRow = Math.min(startIndex + PAGE_SIZE, filteredData.length);
   const displayedMonthlyData = useMemo(() => {
     const latestAvailableYear = monthlyData.length ? monthlyData[monthlyData.length - 1].month.slice(0, 4) : "";
-
-    const chartYear = tahun.length === 1 ? tahun[0] : latestAvailableYear;
+    const currentYear = String(new Date().getFullYear());
+    const hasCurrentYearData = monthlyData.some((item) => item.month.startsWith(`${currentYear}-`));
+    const chartYear = tahun.length === 1 ? tahun[0] : hasCurrentYearData ? currentYear : latestAvailableYear || currentYear;
 
     let result = monthlyData.filter((item) => item.month.startsWith(`${chartYear}-`));
 
-    // Jika bulan dipilih, tampilkan hanya bulan yang dipilih.
+    // Saat seluruh bulan dipilih, bentuk 12 titik kalender agar Jan–Des selalu tampil.
+    // Bulan tanpa data diberi nilai 0, tanpa mengubah data sumber.
+    if (allMonthsSelected) {
+      const monthlyByIndex = new Map(
+        result.map((item) => [Number(item.month.slice(5, 7)) - 1, item] as const),
+      );
+
+return MONTHS.map((_, monthIndex) => {
+  const existing = monthlyByIndex.get(monthIndex);
+  if (existing) return existing;
+
+  const monthKey = `${chartYear}-${String(monthIndex + 1).padStart(2, "0")}`;
+  return {
+    month: monthKey,
+    label: formatMonth(monthKey),
+    transaksi: 0,
+    sdm: 0,
+    nominal: 0,
+    sla: 0,
+  };
+});
+    }
+
+    // Jika beberapa bulan dipilih, tampilkan hanya bulan yang dipilih.
     if (bulan.length > 0) {
       const selectedMonthIndexes = new Set(bulan.map((month) => MONTH_FILTER_MAP[month]));
 
@@ -1257,7 +1297,7 @@ const KinerjaLayananDivisi: React.FC = () => {
 
     // Default: tampilkan 8 bulan terbaru.
     return result.slice(-8);
-  }, [monthlyData, tahun, bulan]);
+  }, [monthlyData, tahun, bulan, allMonthsSelected]);
 
   const transactionChart = useMemo(
     () =>
@@ -1272,9 +1312,27 @@ const KinerjaLayananDivisi: React.FC = () => {
     [isYearComparison, comparisonLabels, comparisonYears, comparisonMonthlyData, displayedMonthlyData],
   );
 
+  const historicalMonthlyNominal = useMemo(() => {
+    const totals = new Map<string, number>();
+    data.forEach((item) => {
+      const timestamp = getMonthTimestamp(item.periode_bulan);
+      if (!timestamp) return;
+      if (
+        (unit && normalizeText(item.unit) !== normalizeText(unit)) ||
+        (divisi && normalizeText(item.divisi) !== normalizeText(divisi)) ||
+        (departemen && normalizeText(item.departemen) !== normalizeText(departemen)) ||
+        (layanan && normalizeText(item.layanan) !== normalizeText(layanan))
+      ) return;
+      const date = new Date(timestamp);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      totals.set(key, (totals.get(key) ?? 0) + parseNumber(item.total_thp));
+    });
+    return totals;
+  }, [data, unit, divisi, departemen, layanan]);
+
   const sdmNominalChart = useMemo(
-    () => createSdmNominalComboChart(displayedMonthlyData, comparisonLabels, comparisonYears, comparisonMonthlyData, isYearComparison),
-    [displayedMonthlyData, comparisonLabels, comparisonYears, comparisonMonthlyData, isYearComparison],
+    () => createSdmNominalComboChart(displayedMonthlyData, comparisonLabels, comparisonYears, comparisonMonthlyData, isYearComparison, historicalMonthlyNominal),
+    [displayedMonthlyData, comparisonLabels, comparisonYears, comparisonMonthlyData, isYearComparison, historicalMonthlyNominal],
   );
 
   const slaChart = useMemo(() => {
@@ -1326,7 +1384,7 @@ const KinerjaLayananDivisi: React.FC = () => {
     },
     {
       title: isYearComparison ? "Perbandingan SDM dan Nominal" : "Tren SDM Diproses dan Total Nominal",
-      subtitle: isYearComparison ? `Batang menunjukkan SDM dan garis menunjukkan nominal per tahun (${comparisonYears.join(" vs ")})` : "Batang menunjukkan jumlah SDM dan garis menunjukkan total nominal",
+      subtitle: isYearComparison ? `Batang menunjukkan SDM dan nominal; garis menunjukkan perubahan nominal dibanding bulan sebelumnya (${comparisonYears.join(" vs ")})` : "Batang menunjukkan SDM dan nominal; garis menunjukkan persentase perubahan nominal dari bulan sebelumnya",
       icon: <Users size={15} />,
       theme: "cyan",
       options: sdmNominalChart.options,
@@ -1645,7 +1703,7 @@ const KinerjaLayananDivisi: React.FC = () => {
                               className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-[10px] font-semibold transition-all duration-200 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300 ${isHidden ? "opacity-40 line-through" : "opacity-100"}`}
                               style={{ color: "#d3deeb" }}
                             >
-                              {chart.chartType === "line" && metricName.toLowerCase().includes("nominal") ? (
+                              {chart.chartType === "line" && metricName.toLowerCase().includes("perubahan nominal") ? (
                                 <span className="h-[3px] w-3.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
                               ) : (
                                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />

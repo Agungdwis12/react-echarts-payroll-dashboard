@@ -9,6 +9,8 @@ import KinerjaLayananDashboard from "./pages/KinerjaLayananDivisi";
 import BappDashboard from "./pages/BappDashboard";
 import CostDashboard from "./pages/CostDashboard";
 import TeamPerformance from "./pages/TeamPerformance";
+import MyPerformance from "./pages/MyPerformance";
+import PerformanceInput from "./pages/PerformanceInput";
 
 // DMS pages
 import DMSLayout from "./pages/DMS/DMSLayout";
@@ -31,12 +33,16 @@ function App() {
 
           <Route path="/dashboard/cost" element={<CostDashboard />} />
 
+          {/* Team Performance */}
           <Route path="/dashboard/team-performance" element={<TeamPerformance />} />
+
+          {/* My Performance */}
+          <Route path="/dashboard/my-performance" element={<MyPerformance />} />
+          <Route path="/dashboard/performance-input" element={<PerformanceInput />} />
 
           {/* DMS */}
           <Route path="/dashboard/dms" element={<DMSLayout />}>
             <Route index element={<Navigate to="/dashboard/dms/import" replace />} />
-
             <Route path="import" element={<ImportData />} />
             <Route path="management" element={<DataManagement />} />
             <Route path="history" element={<HistoryPage />} />
