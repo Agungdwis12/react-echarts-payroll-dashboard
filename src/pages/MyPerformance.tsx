@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { getPerformanceAssessment, getPerformancePeriod } from "../services/dashboardService";
+import { getMyPerformanceData } from "../services/dashboardService";
 import Chart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import type { LucideIcon } from "lucide-react";
-import { Award, CalendarDays, ChartNoAxesCombined, Clock3, AlertTriangle, Database, Heart, History, Layers, TrendingUp, Trophy, Users, BriefcaseBusiness, Target, RefreshCw, ChevronDown, ChevronUp, Crown } from "lucide-react";
+import { GradientCard } from "@/components/ui/gradient-card";
+import { Award, CalendarDays, Clock3, Database, Heart, History, Layers, TrendingUp, Trophy, Users, BriefcaseBusiness, Target, RefreshCw, ChevronDown, ChevronUp, Crown, TrendingDown, CheckCircle2 } from "lucide-react";
 
 // =====================================================
 // FILTER DROPDOWN
@@ -31,15 +32,15 @@ function FilterDropdown({ children, open, disabled = false, onClick, placeholder
         title={displayValue || placeholder}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex h-7 w-full items-center justify-between gap-1.5 rounded-lg border border-[#2B3D52] bg-[#142238] px-2.5 text-left text-[10px] leading-tight outline-none transition-colors ${
-          disabled ? "cursor-not-allowed opacity-50" : open ? "border-blue-500 ring-1 ring-blue-500/30" : "hover:border-slate-500 focus:border-blue-500"
+        className={`flex h-9 w-full items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-left text-[10px] leading-tight outline-none transition-colors ${
+          disabled ? "cursor-not-allowed opacity-50" : open ? "border-cyan-400/70 ring-2 ring-cyan-400/20" : "hover:border-white/25 focus-visible:border-cyan-400/70"
         }`}
       >
         <span className={`min-w-0 flex-1 truncate text-[11px] leading-tight ${hasValue ? "text-slate-200" : "text-slate-400"}`}>{displayValue || placeholder}</span>
         <ChevronDown size={14} className={`shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
-      {open && !disabled && <div className="absolute left-0 top-full z-[100] mt-1 w-full min-w-0 overflow-hidden rounded-lg border border-[#2B3D52] bg-[#142238] shadow-xl">{children}</div>}
+      {open && !disabled && <div className="absolute left-0 top-full z-[100] mt-1.5 w-full min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#0F1B30] shadow-2xl">{children}</div>}
     </div>
   );
 }
@@ -82,15 +83,7 @@ type PerformanceAssessment = {
   final_score: number;
   predicate: string;
   ranking: number;
-};
-
-type PerformancePeriod = {
-  period_month: string;
-  jumlah_data?: number;
-  nilai_akhir_tim?: number;
-  nilai_akhir_unit_a?: number;
-  nilai_akhir_unit_b?: number;
-  nilai_akhir_unit_c?: number;
+  top_position?: number;
 };
 
 type Parameter = {
@@ -105,7 +98,6 @@ type Parameter = {
 // CONFIGURATION
 // =====================================================
 
-const EMPLOYEE_NAME = "Andi Pratama";
 const TARGET_SCORE = 90; // Ganti jika perusahaan punya target resmi.
 
 const parameters: Parameter[] = [
@@ -203,7 +195,6 @@ const formatPercent = (value: unknown) => {
   return `${formatted}%`;
 };
 
-
 const formatScore = (value: number) => formatPercent(value);
 
 const formatContribution = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(".", ","));
@@ -243,24 +234,11 @@ const getShortMonth = (period: string) => {
   return shortMonths[month] ?? month;
 };
 
-const getPredicate = (score: number) => {
-  if (score >= 90) return "Sangat Baik";
-  if (score >= 80) return "Baik";
-  if (score >= 70) return "Cukup";
-  return "Kurang";
-};
-
 const getScoreColor = (score: number) => {
-  if (score >= 90) {
-    return { background: "#DDF3EC", text: "#087F68", label: "Sangat Baik" };
-  }
-  if (score >= 80) {
-    return { background: "#DCE8F8", text: "#245B9B", label: "Baik" };
-  }
-  if (score >= 70) {
-    return { background: "#FFF0D6", text: "#9A6700", label: "Cukup" };
-  }
-  return { background: "#FCE4E4", text: "#B42318", label: "Kurang" };
+  if (score >= 90) return "#34D399";
+  if (score >= 80) return "#60A5FA";
+  if (score >= 70) return "#FBBF24";
+  return "#F87171";
 };
 
 const getInitials = (name: string) =>
@@ -270,9 +248,6 @@ const getInitials = (name: string) =>
     .slice(0, 2)
     .join("")
     .toUpperCase();
-
-const normalizeName = (value?: string) => (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-const isMe = (item: PerformanceAssessment) => normalizeName(item.employee_name) === normalizeName(EMPLOYEE_NAME);
 
 const formatNumber = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 const formatChange = (value: number) => `${value > 0.004 ? "▲ +" : value < -0.004 ? "▼ " : "– "}${formatNumber(Math.abs(value) < 0.005 ? 0 : value)} poin`;
@@ -313,7 +288,7 @@ const getPreviousPeriod = (period: string): string => {
 const RANK_STYLES = [
   { color: "#E6B93D", label: "Best Performer", photo: "h-20 w-20 sm:h-32 sm:w-32", step: "h-24 sm:h-28" },
   { color: "#A7B4C6", label: "Excellent Performer", photo: "h-16 w-16 sm:h-24 sm:w-24", step: "h-[72px] sm:h-[88px]" },
-  { color: "#C98A59", label: "Outstanding Performer", photo: "h-16 w-16 sm:h-24 sm:w-24", step: "h-14 sm:h-[68px]" },
+  { color: "#C98A59", label: "Outstanding Performer", photo: "h-16 w-16 sm:h-24 sm:w-24", step: "h-16 sm:h-[68px]" },
 ];
 
 // Posisi konfeti dan bintang dibuat tetap agar tampilan tidak berubah saat render ulang.
@@ -384,32 +359,32 @@ function PodiumBackground() {
   );
 }
 
-function TopThree({ employees, allRows, periodLabel }: { employees: PerformanceAssessment[]; allRows: PerformanceAssessment[]; periodLabel: string }) {
+function TopThree({ employees, periodLabel }: { employees: PerformanceAssessment[]; periodLabel: string }) {
   // Urutan podium: juara 2, juara 1, juara 3.
   const podium = [1, 0, 2].filter((index) => employees[index]);
 
   return (
-    <section className="relative isolate overflow-hidden rounded-xl border border-[#E6B93D]/40 bg-gradient-to-b from-[#1B2F5C] via-[#183A5A] to-[#0F2038] px-2 pt-5 shadow-lg sm:px-6">
+    <section className="relative isolate overflow-hidden rounded-3xl border border-[#E6B93D]/30 bg-gradient-to-b from-[#17264A] via-[#102341] to-[#0B1424] px-2 pt-6 shadow-[0_20px_50px_-20px_rgba(230,185,61,0.3)] sm:px-6">
       <PodiumBackground />
 
       <div className="relative text-center">
-        <h3 className="mt-2 text-base font-extrabold sm:text-xl">Top 3 Karyawan Payroll Operation</h3>
-        <p className="mt-1 text-[11px] text-[#AFC2D8] sm:text-xs">Periode {periodLabel}</p>
+        <h3 className="mt-2 text-sm font-extrabold sm:text-lg">Top 3 Karyawan Payroll Operation</h3>
+        <p className="mt-1 text-[11px] text-[#AFC2D8] sm:text-[11px]">Periode {periodLabel}</p>
       </div>
 
       <div className="relative mx-auto mt-5 flex max-w-3xl items-end justify-center gap-2 sm:gap-4">
         {podium.map((index) => {
           const employee = employees[index];
-          // Skor sama mendapat peringkat yang sama.
-          const rank = 1 + allRows.filter((item) => toPercent(item.final_score) > toPercent(employee.final_score)).length;
-          const style = RANK_STYLES[rank - 1];
+          // Posisi Top 3 sudah dihitung oleh backend per periode.
+          const rank = toNumber(employee.top_position) || toNumber(employee.ranking) || index + 1;
+          const style = RANK_STYLES[rank - 1] ?? RANK_STYLES[2];
 
           return (
             <div key={employee.employee_id ?? employee.employee_name} className="flex min-w-0 flex-1 flex-col items-center text-center">
               {rank === 1 && <Crown size={34} color={style.color} fill={style.color} className="mb-1" />}
 
               <div
-                className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border-4 bg-[#203D5B] text-xl font-bold ${style.photo}`}
+                className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border-4 bg-[#203D5B] text-lg font-bold ${style.photo}`}
                 style={{ borderColor: style.color, boxShadow: `0 0 24px ${style.color}55` }}
               >
                 {getInitials(employee.employee_name)}
@@ -418,11 +393,11 @@ function TopThree({ employees, allRows, periodLabel }: { employees: PerformanceA
                 )}
               </div>
 
-              <p className="mt-2 w-full break-words text-xs font-bold leading-tight sm:text-sm">{employee.employee_name}</p>
+              <p className="mt-2 w-full break-words text-[11px] font-bold leading-tight sm:text-xs">{employee.employee_name}</p>
               <p className="mt-0.5 w-full break-words text-[10px] text-[#AFC2D8]">
                 {employee.position || "Payroll"} · {employee.unit_name}
               </p>
-              <p className="mt-1 text-lg font-extrabold sm:text-2xl" style={{ color: style.color }}>
+              <p className="mt-1 text-base font-extrabold sm:text-xl" style={{ color: style.color }}>
                 {formatPercent(employee.final_score)}
               </p>
 
@@ -430,10 +405,10 @@ function TopThree({ employees, allRows, periodLabel }: { employees: PerformanceA
                 className={`mt-2 flex w-full flex-col items-center justify-center rounded-t-xl border border-b-0 ${style.step}`}
                 style={{ borderColor: `${style.color}66`, background: `linear-gradient(${style.color}40, ${style.color}0D)` }}
               >
-                <span className="text-2xl font-extrabold sm:text-2xl" style={{ color: style.color }}>
+                <span className="text-xl font-extrabold sm:text-xl" style={{ color: style.color }}>
                   {rank}
                 </span>
-                <span className="text-xs font-bold text-white">{style.label}</span>
+                <span className="px-0.5 text-[10px] font-bold leading-tight text-white sm:text-[11px]">{style.label}</span>
               </div>
             </div>
           );
@@ -452,10 +427,13 @@ export default function MyPerformance() {
   const [selectedMonth, setSelectedMonth] = useState("");
   const selectedPeriod = `${selectedYear}-${selectedMonth}`;
 
-  // Data seluruh karyawan per periode yang ada di database.
+  // Data personal per periode dari endpoint khusus employee.
   const [rowsByPeriod, setRowsByPeriod] = useState<Record<string, PerformanceAssessment[]>>({});
+
+  // Top 3 seluruh karyawan untuk setiap periode.
+  const [topThreeByPeriod, setTopThreeByPeriod] = useState<Record<string, PerformanceAssessment[]>>({});
+
   const [periods, setPeriods] = useState<string[]>([]);
-  const [failedPeriods, setFailedPeriods] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -474,17 +452,19 @@ export default function MyPerformance() {
     [periods, selectedYear],
   );
 
-  // Jika periode terpilih tidak ada di database, pilih periode terbaru.
+  // Jika periode terpilih tidak tersedia, pilih periode terbaru.
   useEffect(() => {
     if (!periods.length || periods.includes(selectedPeriod)) return;
+
     const latestPeriod = periods[periods.length - 1];
     setSelectedYear(latestPeriod.slice(0, 4));
     setSelectedMonth(latestPeriod.slice(5, 7));
   }, [periods, selectedPeriod]);
 
   // ===================================================
-  // FETCH ALL MONTHS ONCE
-  // Mengubah bulan tidak memanggil API lagi.
+  // FETCH MY PERFORMANCE
+  // Data personal, Top 3, dan total karyawan diambil
+  // sekaligus dari endpoint khusus employee.
   // ===================================================
 
   const fetchPerformanceData = useCallback(async () => {
@@ -492,37 +472,42 @@ export default function MyPerformance() {
     setError("");
 
     try {
-      const periodResponse = await getPerformancePeriod();
-      const safePeriods: PerformancePeriod[] = Array.isArray(periodResponse) ? periodResponse : [];
+      const response = await getMyPerformanceData();
 
-      const listedPeriods = [...new Set(safePeriods.filter((item) => item.period_month && Number(item.jumlah_data ?? 1) > 0).map((item) => getPeriodKey(item.period_month)))].sort();
+      // Kelompokkan data personal berdasarkan periode.
+      const personalResult: Record<string, PerformanceAssessment[]> = {};
 
-      const result: Record<string, PerformanceAssessment[]> = {};
-      const failed: string[] = [];
-      const batchSize = 2;
+      for (const row of response.personal ?? []) {
+        const period = getPeriodKey(row.period_month);
 
-      for (let i = 0; i < listedPeriods.length; i += batchSize) {
-        await Promise.all(
-          listedPeriods.slice(i, i + batchSize).map(async (period) => {
-            try {
-              const response = await getPerformanceAssessment(period);
-              result[period] = Array.isArray(response) ? response : [];
-            } catch (err) {
-              console.warn(`Performance ${period} gagal dimuat:`, err);
-              failed.push(period);
-            }
-          }),
-        );
+        if (!personalResult[period]) {
+          personalResult[period] = [];
+        }
+
+        personalResult[period].push(row);
       }
 
-      setRowsByPeriod(result);
-      setFailedPeriods(failed.sort());
-      // Bulan tanpa data tidak ditampilkan di filter.
-      // Bulan yang gagal dimuat tetap ada agar tidak dianggap kosong.
-      setPeriods(listedPeriods.filter((period) => failed.includes(period) || result[period]?.length));
+      // Periode yang tersedia untuk filter.
+      const listedPeriods = [...new Set((response.periods ?? []).map((period) => period.slice(0, 7)))].sort();
+
+      // Normalisasi Top 3 per periode.
+      const topThreeResult: Record<string, PerformanceAssessment[]> = {};
+
+      for (const [period, employees] of Object.entries(response.topThreeByPeriod ?? {})) {
+        topThreeResult[period.slice(0, 7)] = employees;
+      }
+
+      setRowsByPeriod(personalResult);
+      setTopThreeByPeriod(topThreeResult);
+      setPeriods(listedPeriods);
     } catch (err) {
       console.error("My Performance dashboard error:", err);
+
       setError(err instanceof Error ? err.message : "Gagal mengambil data performa karyawan.");
+
+      setRowsByPeriod({});
+      setTopThreeByPeriod({});
+      setPeriods([]);
     } finally {
       setLoading(false);
     }
@@ -536,17 +521,18 @@ export default function MyPerformance() {
   // SELECTED DATA
   // ===================================================
 
-  // Satu record per bulan untuk karyawan ini (input_id terbaru).
+  // Satu record personal untuk setiap periode.
   const performanceData = useMemo(
     () =>
       periods.flatMap((period) => {
-        const mine = (rowsByPeriod[period] ?? []).filter(isMe).sort((a, b) => toNumber(b.input_id) - toNumber(a.input_id));
+        const mine = rowsByPeriod[period] ?? [];
         return mine.length ? [{ ...mine[0], period_key: period }] : [];
       }),
     [periods, rowsByPeriod],
   );
 
-  const selectedRows = rowsByPeriod[selectedPeriod] ?? [];
+  // Data Top 3 periode terpilih (seluruh karyawan).
+  const selectedRows = topThreeByPeriod[selectedPeriod] ?? [];
   const selected = performanceData.find((item) => item.period_key === selectedPeriod) ?? null;
 
   // Pembanding selalu bulan kalender sebelumnya.
@@ -555,10 +541,10 @@ export default function MyPerformance() {
 
   const score = selected ? toPercent(selected.final_score) : 0;
   const scoreChange = selected && previous ? score - toPercent(previous.final_score) : null;
-  const scoreColor = getScoreColor(score);
 
-  const myRank = 1 + selectedRows.filter((item) => toPercent(item.final_score) > score).length;
-  const topThree = [...selectedRows].sort((a, b) => toPercent(b.final_score) - toPercent(a.final_score)).slice(0, 3);
+  // Ranking personal dan jumlah karyawan dihitung di backend.
+  const myRank = selected ? toNumber(selected.ranking) : 0;
+  const topThree = selectedRows;
 
   const parameterDetails = selected
     ? parameters.map((parameter) => {
@@ -601,8 +587,9 @@ export default function MyPerformance() {
       fontFamily: "inherit",
       foreColor: "#AFC2D8",
       animations: { enabled: true },
+      dropShadow: { enabled: true, top: 8, blur: 8, color: "#22D3EE", opacity: 0.25 },
     },
-    colors: ["#35D6B0"],
+    colors: ["#22D3EE"],
     stroke: {
       curve: "smooth",
       width: 3,
@@ -618,8 +605,8 @@ export default function MyPerformance() {
     },
     markers: {
       size: 4,
-      colors: ["#D9FFF4"],
-      strokeColors: "#35D6B0",
+      colors: ["#0B1424"],
+      strokeColors: "#22D3EE",
       strokeWidth: 2,
       hover: { size: 7 },
     },
@@ -638,7 +625,7 @@ export default function MyPerformance() {
       categories: chartData.map((item) => `${getShortMonth(item.period_key)} ${item.period_key.slice(2, 4)}`),
       axisBorder: {
         show: true,
-        color: "#42617F",
+        color: "rgba(255,255,255,0.12)",
       },
       axisTicks: { show: false },
       labels: {
@@ -661,11 +648,11 @@ export default function MyPerformance() {
       },
     },
     grid: {
-      borderColor: "#294663",
+      borderColor: "rgba(255,255,255,0.08)",
       strokeDashArray: 4,
       padding: {
         top: 14,
-        right: 12,
+        right: 24,
         bottom: 0,
         left: 4,
       },
@@ -677,6 +664,52 @@ export default function MyPerformance() {
       },
     },
     legend: { show: false },
+    // Optimasi khusus layar kecil agar label skor tidak saling bertumpuk.
+    responsive: [
+      {
+        breakpoint: 640,
+        options: {
+          dataLabels: {
+            enabled: false,
+          },
+          markers: {
+            size: 3,
+            hover: { size: 5 },
+          },
+          stroke: {
+            width: 2.5,
+          },
+          xaxis: {
+            labels: {
+              rotate: -45,
+              rotateAlways: true,
+              hideOverlappingLabels: true,
+              trim: true,
+              style: {
+                colors: "#A9B8CE",
+                fontSize: "8px",
+              },
+            },
+          },
+          yaxis: {
+            labels: {
+              style: {
+                colors: "#A9B8CE",
+                fontSize: "9px",
+              },
+            },
+          },
+          grid: {
+            padding: {
+              top: 8,
+              right: 8,
+              bottom: 0,
+              left: 0,
+            },
+          },
+        },
+      },
+    ],
   };
 
   const chartSeries = [
@@ -690,7 +723,7 @@ export default function MyPerformance() {
   // STYLE
   // ===================================================
 
-  const card = "rounded-xl border border-[#294663] bg-[#142B46] shadow-[0_8px_24px_rgba(2,12,27,0.16)]";
+  const card = "rounded-3xl border border-white/10 bg-gradient-to-b from-[#111E35] to-[#0B1424] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_16px_40px_-20px_rgba(0,0,0,0.6)]";
 
   // ===================================================
   // LOADING
@@ -698,9 +731,17 @@ export default function MyPerformance() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[350px] flex-col items-center justify-center gap-3 text-[#AFC2D8]">
-        <RefreshCw size={28} className="animate-spin text-[#36B99A]" />
-        <p className="text-sm">Memuat data kinerja...</p>
+      <div className="space-y-4 pb-5" role="status" aria-label="Memuat data kinerja">
+        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+          <RefreshCw size={16} className="animate-spin text-cyan-400" />
+          Memuat data kinerja...
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${card} h-[150px] animate-pulse`} />
+          ))}
+        </div>
+        <div className={`${card} h-[280px] animate-pulse`} />
       </div>
     );
   }
@@ -710,20 +751,20 @@ export default function MyPerformance() {
   // ===================================================
 
   return (
-    <div className="w-full min-w-0 max-w-none space-y-3 overflow-x-hidden pb-5 text-white">
+    <div className="w-full min-w-0 max-w-none space-y-3 overflow-x-hidden rounded-2xl bg-[#081426] pb-4 text-white">
       {/* HEADER */}
-      <div className="flex min-w-0 flex-col justify-between gap-3 md:flex-row md:items-center">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">Kinerja Saya</h1>
-
-          <p className="mt-1 text-[11px] text-[#AFC2D8]">Dashboard performa individu Departemen Payroll Operation.</p>
+      <div className={`${card} relative z-20 flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between`}>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="bg-gradient-to-r from-white to-cyan-200 bg-clip-text text-lg font-extrabold tracking-tight text-transparent">My Performance</h1>
+            <p className="mt-0.5 text-[11px] text-slate-400">Dashboard performa individu Departemen Payroll Operation.</p>
+          </div>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
-          <span className="mr-1 text-[10px] text-[#AFC2D8]">Periode Penilaian</span>
-
-          {/* FILTER BULAN */}
-          <div className="w-[132px] max-w-full">
+        {/* Filter: satu baris di HP, dengan label tiap field */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.72fr)_auto] items-end gap-2 sm:flex sm:flex-wrap sm:items-end lg:justify-end">
+          <div className="min-w-0 sm:w-[150px]">
+            <label className="mb-1 block text-[10px] font-semibold text-slate-400">Bulan</label>
             <FilterDropdown
               open={monthFilterOpen}
               onClick={() => {
@@ -746,7 +787,7 @@ export default function MyPerformance() {
                       setSelectedMonth(month);
                       setMonthFilterOpen(false);
                     }}
-                    className={`w-full rounded-md px-2.5 py-2 text-left text-[11px] transition-colors ${selectedMonth === month ? "bg-blue-600/25 font-semibold text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
+                    className={`w-full rounded-md px-2.5 py-2 text-left text-[11px] transition-colors ${selectedMonth === month ? "bg-cyan-500/20 font-semibold text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
                   >
                     {monthNames[month]}
                   </button>
@@ -755,8 +796,8 @@ export default function MyPerformance() {
             </FilterDropdown>
           </div>
 
-          {/* FILTER TAHUN */}
-          <div className="w-[88px] max-w-full">
+          <div className="min-w-0 sm:w-[100px]">
+            <label className="mb-1 block text-[10px] font-semibold text-slate-400">Tahun</label>
             <FilterDropdown
               open={yearFilterOpen}
               onClick={() => {
@@ -789,7 +830,7 @@ export default function MyPerformance() {
 
                       setYearFilterOpen(false);
                     }}
-                    className={`w-full rounded-md px-2.5 py-2 text-left text-[11px] transition-colors ${selectedYear === year ? "bg-blue-600/25 font-semibold text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
+                    className={`w-full rounded-md px-2.5 py-2 text-left text-[11px] transition-colors ${selectedYear === year ? "bg-cyan-500/20 font-semibold text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
                   >
                     {year}
                   </button>
@@ -798,165 +839,201 @@ export default function MyPerformance() {
             </FilterDropdown>
           </div>
 
-          {/* REFRESH */}
-          <button
-            type="button"
-            onClick={() => void fetchPerformanceData()}
-            disabled={loading}
-            className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-[#2B3D52] bg-[#142238] px-2.5 text-[10px] font-medium text-slate-300 transition-colors hover:border-slate-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-            Refresh
-          </button>
+          <div className="min-w-0">
+            <label className="mb-1 block text-[10px] font-semibold text-slate-400">Reset</label>
+            <button
+              type="button"
+              onClick={() => {
+                const latestPeriod = periods[periods.length - 1];
+                if (latestPeriod) {
+                  setSelectedYear(latestPeriod.slice(0, 4));
+                  setSelectedMonth(latestPeriod.slice(5, 7));
+                }
+                setMonthFilterOpen(false);
+                setYearFilterOpen(false);
+              }}
+              disabled={periods.length === 0}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:gap-1.5 sm:px-3"
+              aria-label="Reset filter ke periode terbaru"
+              title="Reset ke periode terbaru"
+            >
+              <RefreshCw size={13} />
+              <span className="hidden text-[11px] font-semibold sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
       </div>
-
-      {failedPeriods.length > 0 && (
-        <p className="flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-          <AlertTriangle size={14} className="shrink-0" />
-          Data gagal dimuat: {failedPeriods.map((period) => `${getMonthName(period)} ${period.slice(0, 4)}`).join(", ")}. Tekan Refresh untuk mencoba lagi.
-        </p>
-      )}
 
       {error || !selected ? (
         <div className={`${card} flex min-h-[300px] flex-col items-center justify-center p-6 text-center`}>
           <Database size={32} className="mb-3 text-[#AFC2D8]" />
-          <h2 className="text-base font-bold text-white">Data Kinerja Tidak Tersedia</h2>
-          <p className="mt-2 max-w-md text-xs text-[#AFC2D8]">{error || (periods.length ? `Belum ada data penilaian ${EMPLOYEE_NAME} pada ${getMonthName(selectedPeriod)} ${selectedYear}.` : "Belum ada data penilaian di database.")}</p>
+          <h2 className="text-sm font-bold text-white">Data Kinerja Tidak Tersedia</h2>
+          <p className="mt-2 max-w-md text-[11px] text-[#AFC2D8]">{error || (periods.length ? `Belum ada data penilaian kamu pada ${getMonthName(selectedPeriod)} ${selectedYear}.` : "Belum ada data penilaian untuk akun ini.")}</p>
         </div>
       ) : (
         <>
-          {/* 1. PROFILE / FINAL SCORE / PERUBAHAN + PERINGKAT */}
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.85fr]">
-            <div className={`${card} flex min-h-[130px] min-w-0 items-center gap-4 p-4`}>
-              <div className="relative flex h-[78px] w-[78px] shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#35D6B0] bg-gradient-to-br from-[#315D7D] to-[#142B46] text-2xl font-bold text-white shadow-lg">
-                {getInitials(selected.employee_name)}
-                {selected.image_url && (
-                  <img key={selected.image_url} src={selected.image_url} alt={selected.employee_name} className="absolute inset-0 h-full w-full object-cover" onError={(event) => (event.currentTarget.style.display = "none")} />
-                )}
+          {/* 1. PROFILE / 3 KPI SUMMARY */}
+
+          {/* PROFILE / FINAL SCORE / SCORE CHANGE */}
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.9fr_1fr]">
+            {/* PROFILE */}
+            <div
+              className={[
+                "group relative flex min-h-[128px] min-w-0 items-center gap-4 overflow-hidden rounded-3xl p-4",
+                "border border-blue-300/15",
+                "bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F]",
+                "shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)]",
+                "transition-all duration-300 hover:-translate-y-0.5",
+                "hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.55)]",
+                "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                "sm:col-span-2 lg:col-span-1 lg:min-h-[140px]",
+              ].join(" ")}
+            >
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+
+              {/* FOTO */}
+              <div className="shrink-0 rounded-full bg-gradient-to-br from-cyan-300 via-blue-500 to-violet-500 p-[3px] shadow-[0_0_18px_rgba(59,130,246,0.3)]">
+                <div className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-full border-[3px] border-[#0B1424] bg-[#172A47] text-lg font-bold text-white sm:h-[72px] sm:w-[72px]">
+                  {getInitials(selected.employee_name)}
+                  {selected.image_url && (
+                    <img key={selected.image_url} src={selected.image_url} alt={selected.employee_name} className="absolute inset-0 h-full w-full object-cover" onError={(event) => (event.currentTarget.style.display = "none")} />
+                  )}
+                </div>
               </div>
 
-              <div className="min-w-0">
-                <h2 className="truncate text-base font-bold">{selected.employee_name}</h2>
-                <span className="mt-1 inline-block rounded-full bg-[#4EA9E8]/15 px-3 py-1 text-[10px] text-[#A9D8F5]">{selected.position || "Payroll"}</span>
-                <div className="mt-2 space-y-1 text-[10px] text-[#C6D5E5]">
+              {/* INFORMASI KARYAWAN */}
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words text-base font-bold leading-tight text-white sm:text-lg" title={selected.employee_name}>
+                  {selected.employee_name}
+                </h2>
+
+                <span className="mt-1.5 inline-block max-w-full truncate rounded-full border border-cyan-300/25 bg-cyan-400/10 px-3 py-1 text-[10px] font-semibold text-cyan-200">{selected.position || "Payroll"}</span>
+
+                <div className="mt-2 space-y-1 text-[10px] leading-snug text-slate-300">
                   <p className="flex items-center gap-2">
-                    <BriefcaseBusiness size={12} />
-                    Departemen Payroll Operation
+                    <BriefcaseBusiness size={13} className="shrink-0 text-slate-400" />
+                    <span>Departemen Payroll Operation</span>
                   </p>
                   <p className="flex items-center gap-2">
-                    <Users size={12} />
-                    Unit: {selected.unit_name ?? "-"}
+                    <Users size={13} className="shrink-0 text-slate-400" />
+                    <span className="truncate">Unit: {selected.unit_name ?? "-"}</span>
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="relative flex min-h-[130px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-xl border border-[#35C9D8]/80 bg-gradient-to-br from-[#1C4260] to-[#142B46] p-4 shadow-lg shadow-cyan-950/20">
-              <div>
-                <p className="text-xs font-semibold text-[#D5E6F7]">
-                  Final Score {getMonthName(selectedPeriod)} {selectedYear}
-                </p>
-                <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{formatScore(selected.final_score)}</h2>
-                <span className="mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-bold" style={{ color: scoreColor.text, backgroundColor: scoreColor.background }}>
-                  {selected.predicate || getPredicate(score)}
+            {/* FINAL SCORE */}
+            <GradientCard title={`Final Score ${getMonthName(selectedPeriod)} ${selectedYear}`} value={formatScore(selected.final_score)} icon={<Trophy size={30} />} valueClassName="text-white" className="h-full min-h-[128px] !p-3.5">
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold ${
+                    score >= 90
+                      ? "border-emerald-300/25 bg-emerald-400/10 text-emerald-300"
+                      : score >= 80
+                        ? "border-sky-300/25 bg-sky-400/10 text-sky-300"
+                        : score >= 70
+                          ? "border-amber-300/25 bg-amber-400/10 text-amber-300"
+                          : "border-rose-300/25 bg-rose-400/10 text-rose-300"
+                  }`}
+                >
+                  {score >= 90 ? "Sangat Baik" : score >= 80 ? "Baik" : score >= 70 ? "Cukup" : "Kurang"}
                 </span>
-                <p className="mt-2 text-[11px] text-[#D5E6F7]">{score >= TARGET_SCORE ? `Target ${TARGET_SCORE} tercapai` : `Kurang ${formatNumber(TARGET_SCORE - score)} poin menuju target ${TARGET_SCORE}`}</p>
               </div>
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-yellow-400/10 text-yellow-300">
-                <Trophy size={35} strokeWidth={1.5} />
-              </div>
-            </div>
 
-            <div className={`${card} min-h-[130px] min-w-0 p-4 sm:col-span-2 lg:col-span-1`}>
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-[#D5E6F7]">Perubahan Skor</p>
-                <ChartNoAxesCombined size={22} className="text-emerald-400" />
+              <p className="mt-2 text-[10px] font-medium leading-snug text-white">{score >= TARGET_SCORE ? `Target ${TARGET_SCORE} tercapai` : `Kurang ${formatNumber(TARGET_SCORE - score)} poin menuju target ${TARGET_SCORE}`}</p>
+            </GradientCard>
+
+            {/* PERUBAHAN SKOR + RANKING */}
+            <GradientCard
+              title="Perubahan Skor"
+              value={scoreChange === null ? "-" : formatChange(scoreChange)}
+              description={previous ? `Bulan sebelumnya: ${formatScore(previous.final_score)}` : "Belum ada data bulan sebelumnya"}
+              icon={
+                scoreChange === null || Math.abs(scoreChange) <= 0.004 ? (
+                  <TrendingUp size={30} className="text-sky-300" />
+                ) : scoreChange > 0 ? (
+                  <TrendingUp size={30} className="text-emerald-300" />
+                ) : (
+                  <TrendingDown size={30} className="text-rose-300" />
+                )
+              }
+              valueClassName={scoreChange === null || Math.abs(scoreChange) <= 0.004 ? "text-sky-200" : scoreChange > 0 ? "text-emerald-300" : "text-rose-300"}
+              className="h-full min-h-[128px] !p-3.5"
+            >
+              <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/10 pt-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Award size={19} className="shrink-0 text-amber-300" />
+                  <span className="text-[11px] font-semibold text-slate-300">Ranking</span>
+                </div>
+
+                <span className="text-xl font-extrabold leading-none tabular-nums text-white">#{myRank}</span>
               </div>
-              <p className={`mt-1 text-xl font-extrabold ${scoreChange === null ? "text-[#AFC2D8]" : changeColor(scoreChange)}`}>{scoreChange === null ? "-" : formatChange(scoreChange)}</p>
-              <p className="mt-1 text-[10px] text-[#AFC2D8]">{previous ? `Bulan sebelumnya: ${formatScore(previous.final_score)}` : "Belum ada data bulan sebelumnya"}</p>
-              <div className="mt-2 border-t border-[#294663] pt-2">
-                <p className="text-[10px] text-[#AFC2D8]">Peringkat Saya (Payroll Operation)</p>
-                <p className="text-lg font-bold text-white">
-                  #{myRank} <span className="text-[11px] font-normal text-[#AFC2D8]">dari {selectedRows.length} karyawan</span>
-                </p>
-              </div>
-            </div>
+            </GradientCard>
           </div>
 
           {/* 2. PARAMETER */}
-          <section className={`${card} p-4`}>
-            <div className="mb-4 flex items-center gap-2">
-              <Layers size={20} className="text-[#66C9F2]" />
+          <section className={`${card} p-4 md:p-4`}>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
+                <Layers size={18} />
+              </span>
               <div>
-                <h3 className="text-sm font-bold">Rincian Parameter Kinerja</h3>
-                <p className="text-[10px] text-[#AFC2D8]">Nilai kontribusi setiap parameter terhadap Final Score</p>
+                <h3 className="text-xs font-bold">Rincian Parameter Kinerja</h3>
+                <p className="text-[10px] text-slate-400">Nilai kontribusi setiap parameter terhadap Final Score</p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {parameterDetails.map((item) => {
                 const contribution = (item.value * item.weight) / 100;
-
-                const scoreStyle =
-                  item.value >= 90
-                    ? {
-                        text: "text-[#6FC6A8]",
-                        bar: "bg-[#4DAD88]",
-                      }
-                    : item.value >= 80
-                      ? {
-                          text: "text-[#79A9D8]",
-                          bar: "bg-[#568FC5]",
-                        }
-                      : item.value >= 70
-                        ? {
-                            text: "text-[#D6B66F]",
-                            bar: "bg-[#B99548]",
-                          }
-                        : {
-                            text: "text-[#D98282]",
-                            bar: "bg-[#BD6262]",
-                          };
+                const scoreColor = getScoreColor(item.value);
 
                 return (
-                  <div key={item.key} className="min-w-0 rounded-xl border border-l-[3px] border-[#294663] bg-[#193652] p-3" style={{ borderLeftColor: item.color }}>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                        style={{
-                          color: item.color,
-                          backgroundColor: `${item.color}20`,
-                        }}
-                      >
-                        <item.icon size={16} />
+                  <div key={item.key} className="group relative isolate min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition duration-300 hover:-translate-y-0.5 hover:border-white/20">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -z-10 opacity-70 transition-opacity group-hover:opacity-100"
+                      style={{ background: `radial-gradient(circle at 100% 0%, ${item.color}26, transparent 55%)` }}
+                    />
+
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: item.color, backgroundColor: `${item.color}1F`, boxShadow: `inset 0 0 0 1px ${item.color}40` }}>
+                        <item.icon size={18} />
                       </span>
 
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[11px] font-semibold">{item.label}</p>
-                        <p className="text-[10px] text-[#AFC2D8]">Bobot {item.weight}%</p>
+                        <p className="text-[10px] text-slate-400">Bobot {item.weight}%</p>
                       </div>
 
-                      <div className="text-right">
-                        <p className={`text-lg font-bold ${scoreStyle.text}`}>
-                          {formatContribution(contribution)}/{item.weight}
+                      <div className="text-right tabular-nums">
+                        <p className="text-lg font-extrabold leading-tight">
+                          {formatContribution(contribution)}
+                          <span className="text-[11px] font-medium text-slate-500">/{item.weight}</span>
                         </p>
-                        <p className="text-[9px] text-[#8294AD]">{item.value >= 100 ? "100%" : `${item.value.toFixed(2).replace(".", ",")}%`}</p>
+                        <p className="text-[10px] font-semibold" style={{ color: scoreColor }}>
+                          {formatNumber(item.value)}%
+                        </p>
                       </div>
                     </div>
 
-                    <div className="mt-2.5 h-[7px] overflow-hidden rounded-full bg-[#294663]">
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.07]">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${scoreStyle.bar}`}
+                        className="h-full rounded-full transition-all duration-700"
                         style={{
                           width: `${Math.max(0, Math.min(item.value, 100))}%`,
+                          background: `linear-gradient(90deg, ${scoreColor}80, ${scoreColor})`,
+                          boxShadow: `0 0 10px ${scoreColor}80`,
                         }}
                       />
                     </div>
 
-                    <p className="mt-2 text-[11px] text-[#DCE6F4]">{item.raw ?? "Rincian angka belum tersedia"}</p>
-
-                    <p className={`mt-1 text-[10px] font-semibold ${item.change === null ? "text-[#8294AD]" : changeColor(item.change)}`}>{item.change === null ? "Belum ada pembanding" : formatChange(item.change)}</p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] text-slate-300">{item.raw ?? "Rincian angka belum tersedia"}</p>
+                      <p className={`rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold ${item.change === null ? "text-slate-500" : changeColor(item.change)}`}>
+                        {item.change === null ? "Belum ada pembanding" : formatChange(item.change)}
+                      </p>
+                    </div>
                   </div>
                 );
               })}
@@ -964,81 +1041,85 @@ export default function MyPerformance() {
           </section>
 
           {/* 3. EVALUASI */}
-          <section className={`${card} p-4`}>
-            <div className="mb-4 flex items-center gap-2">
-              <Target size={20} className="text-[#66C9F2]" />
-              <h3 className="text-sm font-bold">Evaluasi dan Rekomendasi</h3>
+          <section className={`${card} p-4 md:p-4`}>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
+                <Target size={18} />
+              </span>
+              <h3 className="text-xs font-bold">Evaluasi dan Rekomendasi</h3>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* SUDAH BAIK */}
-              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
-                <div className="flex items-center gap-2 text-[#55E4C0]">
+              <div className="rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent p-4">
+                <div className="flex items-center gap-2 text-emerald-300">
                   <Award size={20} />
-                  <span className="text-xs font-bold">Sudah Baik</span>
+                  <span className="text-[11px] font-bold">Sudah Baik</span>
                 </div>
+                <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang sudah mencapai target. Pertahankan performanya.</p>
 
-                <p className="mb-3 mt-2 text-[10px] leading-relaxed text-[#AFC2D8]"> Parameter yang sudah mencapai target. Pertahankan performanya.</p>
-
-                <ul className="space-y-2 text-[11px] text-[#C7D5E6]">
+                <ul className="space-y-2 text-[11px] text-slate-300">
                   {achievements.map((item) => (
-                    <li key={item.key}>
-                      <b className="text-white">
-                        {item.label} ({formatNumber(item.value)}%)
-                      </b>
-                      {item.raw && <span className="block">{item.raw}</span>}
+                    <li key={item.key} className="flex gap-2.5 rounded-xl bg-white/[0.04] p-3">
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                      <div className="min-w-0">
+                        <b className="text-white">
+                          {item.label} ({formatNumber(item.value)}%)
+                        </b>
+                        {item.raw && <span className="block">{item.raw}</span>}
+                      </div>
                     </li>
                   ))}
 
-                  {!achievements.length && <li>Belum ada parameter yang mencapai {TARGET_SCORE}%.</li>}
+                  {!achievements.length && <li className="rounded-xl bg-white/[0.04] p-3">Belum ada parameter yang mencapai {TARGET_SCORE}%.</li>}
                 </ul>
               </div>
 
               {/* PERBAIKI BULAN DEPAN */}
-              <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3">
+              <div className="rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent p-4">
                 <div className="flex items-center gap-2 text-amber-300">
                   <Target size={20} />
-                  <span className="text-xs font-bold">Perbaiki Bulan Depan</span>
+                  <span className="text-[11px] font-bold">Perbaiki Bulan Depan</span>
                 </div>
+                <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang perlu ditingkatkan untuk memperbaiki skor kinerja.</p>
 
-                <p className="mb-3 mt-2 text-[10px] leading-relaxed text-[#AFC2D8]"> Parameter yang perlu ditingkatkan untuk memperbaiki skor kinerja.</p>
-
-                <ol className="space-y-2 text-[11px] text-[#C7D5E6]">
+                <ol className="space-y-2 text-[11px] text-slate-300">
                   {improvements.map((item, index) => (
-                    <li key={item.key}>
-                      <b className="text-white">
-                        {index + 1}. {item.label} ({formatNumber(item.value)}%)
-                      </b>
-                      <span className="block">
-                        {item.raw ? `${item.raw}. ` : ""}
-                        Potensi hingga +{formatNumber(item.potential)} poin.
-                      </span>
+                    <li key={item.key} className="flex gap-2.5 rounded-xl bg-white/[0.04] p-3">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[10px] font-bold text-amber-200">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <b className="text-white">
+                            {item.label} ({formatNumber(item.value)}%)
+                          </b>
+                          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">Potensi +{formatNumber(item.potential)} poin</span>
+                        </div>
+                        {item.raw && <span className="block">{item.raw}</span>}
+                      </div>
                     </li>
                   ))}
 
-                  {!improvements.length && <li>Semua parameter sudah 100%. Pertahankan.</li>}
+                  {!improvements.length && <li className="rounded-xl bg-white/[0.04] p-3">Semua parameter sudah 100%. Pertahankan.</li>}
                 </ol>
               </div>
             </div>
           </section>
 
           {/* 4. TREN + RIWAYAT */}
-          <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
             {/* TREND CHART */}
-            <section className={`${card} flex min-w-0 flex-col p-4`}>
-              <div className="mb-1 flex items-center gap-2">
+            <section className={`${card} flex min-w-0 flex-col p-3 sm:p-4`}>
+              <div className="mb-1 flex min-w-0 items-center gap-2">
                 <TrendingUp size={20} className="text-[#66C9F2]" />
 
                 <div>
-                  <h3 className="text-sm font-bold">Tren Final Score</h3>
+                  <h3 className="text-xs font-bold">Tren Final Score</h3>
                   <p className="text-[10px] text-[#AFC2D8]">Perkembangan nilai akhir berdasarkan data yang tersedia</p>
                 </div>
               </div>
 
-              <div className="relative min-h-[250px] flex-1">
-                <div className="absolute inset-0">
-                  <Chart type="area" height="100%" options={chartOptions} series={chartSeries} />
-                </div>
+              <div className="relative h-[230px] min-h-0 w-full min-w-0 sm:h-[270px] lg:h-[290px]">
+                <Chart type="area" height="100%" width="100%" options={chartOptions} series={chartSeries} />
               </div>
             </section>
 
@@ -1047,7 +1128,7 @@ export default function MyPerformance() {
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <History size={20} className="text-[#66C9F2]" />
-                  <h3 className="text-sm font-bold">Riwayat Penilaian</h3>
+                  <h3 className="text-xs font-bold">Riwayat Penilaian</h3>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -1055,7 +1136,7 @@ export default function MyPerformance() {
                     <button
                       type="button"
                       onClick={() => setShowAllHistory((current) => !current)}
-                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold text-[#60A5FA] underline-offset-4 transition hover:text-[#93C5FD] hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
+                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold text-cyan-300 underline-offset-4 transition hover:text-cyan-200 hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
                       aria-expanded={showAllHistory}
                     >
                       {showAllHistory ? "Tampilkan Ringkas" : "Lihat Semua"}
@@ -1066,38 +1147,39 @@ export default function MyPerformance() {
               </div>
 
               <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-2">
-               {historyItems.map((item) => {
-                const period = item.period_key;
-                const active = period === selectedPeriod;
-                const historyScore = toPercent(item.final_score);
-                const historyColor = historyScore >= 90 ? { text: "#6FC6A8" } : historyScore >= 80 ? { text: "#79A9D8" } : historyScore >= 70 ? { text: "#D6B66F" } : { text: "#D98282" };
-                return (
-                  <button
-                    key={period}
-                    type="button"
-                    onClick={() => {
-                      setSelectedYear(period.slice(0, 4));
-                      setSelectedMonth(period.slice(5, 7));
-                    }}
-                    className="rounded-xl border border-[#294663] bg-[#193652] px-2 py-3 text-center transition-all hover:border-[#66C9F2]/60"
-                    style={active ? { borderColor: historyColor.text, backgroundColor: `${historyColor.text}20` } : undefined}
-                  >
-                    <p className="text-xs text-[#C6D5E5]">
-                      {getShortMonth(period)} {period.slice(2, 4)}
-                    </p>
+                {historyItems.map((item) => {
+                  const period = item.period_key;
+                  const active = period === selectedPeriod;
+                  const historyScore = toPercent(item.final_score);
+                  const historyColor = getScoreColor(historyScore);
+                  return (
+                    <button
+                      key={period}
+                      type="button"
+                      onClick={() => {
+                        setSelectedYear(period.slice(0, 4));
+                        setSelectedMonth(period.slice(5, 7));
+                      }}
+                      aria-pressed={active}
+                      className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-3 text-center transition-all hover:-translate-y-0.5 hover:border-cyan-300/50"
+                      style={active ? { borderColor: historyColor, background: `linear-gradient(160deg, ${historyColor}33, transparent)`, boxShadow: `0 8px 20px -8px ${historyColor}` } : undefined}
+                    >
+                      <p className="text-[11px] text-slate-400">
+                        {getShortMonth(period)} {period.slice(2, 4)}
+                      </p>
 
-                    <p className="mt-2 text-xs font-bold" style={{ color: historyColor.text }}>
-                      {formatPercent(item.final_score)}
-                    </p>
-                  </button>
-                );
+                      <p className="mt-1 text-xs font-extrabold tabular-nums" style={{ color: historyColor }}>
+                        {formatPercent(item.final_score)}
+                      </p>
+                    </button>
+                  );
                 })}
               </div>
             </section>
           </div>
 
           {/* 5. TOP 3 */}
-          <TopThree employees={topThree} allRows={selectedRows} periodLabel={`${getMonthName(selectedPeriod)} ${selectedYear}`} />
+          <TopThree employees={topThree} periodLabel={`${getMonthName(selectedPeriod)} ${selectedYear}`} />
         </>
       )}
     </div>

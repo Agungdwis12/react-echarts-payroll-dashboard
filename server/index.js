@@ -3,6 +3,9 @@ import cors from "cors";
 import pg from "pg";
 import dotenv from "dotenv";
 import fs from "fs";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+
 
 dotenv.config();
 
@@ -12,8 +15,17 @@ pg.types.setTypeParser(1082, (value) => value);
 
 const app = express();
 
-app.use(cors());
+
+const corsOptions = {
+  origin: ["http://localhost:5173", "http://127.0.0.1:5173"],
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
+
 
 const ca = fs.readFileSync("./server/ca.pem", "utf8");
 
@@ -49,6 +61,657 @@ const pool = new Pool({
 pool.on("error", (error) => {
   console.error("Unexpected PostgreSQL pool error:", error);
 });
+
+
+// =========================================================
+// AUTHENTICATION HELPERS
+// =========================================================
+
+const AUTH_COOKIE_NAME = "payroll_session";
+const SESSION_DURATION_SECONDS = 8 * 60 * 60;
+
+const createSessionToken = () => {
+  return crypto.randomBytes(32).toString("hex");
+};
+
+const hashSessionToken = (token) => {
+  return crypto.createHash("sha256").update(token).digest("hex");
+};
+
+const getSessionToken = (req) => {
+  const cookieHeader = req.headers.cookie || "";
+
+  const cookies = Object.fromEntries(
+    cookieHeader.split(";").map((cookie) => {
+      const separatorIndex = cookie.indexOf("=");
+
+      if (separatorIndex === -1) return ["", ""];
+
+      const name = cookie.slice(0, separatorIndex).trim();
+      const value = cookie.slice(separatorIndex + 1).trim();
+
+      return [name, value];
+    })
+  );
+
+  return cookies[AUTH_COOKIE_NAME] || null;
+};
+
+const setSessionCookie = (req, res, token) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  const cookieOptions = [
+    `${AUTH_COOKIE_NAME}=${token}`,
+    `Max-Age=${SESSION_DURATION_SECONDS}`,
+    "HttpOnly",
+    "Path=/",
+    "SameSite=Lax",
+  ];
+
+  if (
+    isProduction ||
+    req.headers["x-forwarded-proto"] === "https"
+  ) {
+    cookieOptions.push("Secure");
+  }
+
+  res.setHeader("Set-Cookie", cookieOptions.join("; "));
+};
+
+const clearSessionCookie = (req, res) => {
+  const cookieOptions = [
+    `${AUTH_COOKIE_NAME}=`,
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "HttpOnly",
+    "Path=/",
+    "SameSite=Lax",
+  ];
+
+  if (
+    process.env.NODE_ENV === "production" ||
+    req.headers["x-forwarded-proto"] === "https"
+  ) {
+    cookieOptions.push("Secure");
+  }
+
+  res.setHeader("Set-Cookie", cookieOptions.join("; "));
+};
+
+
+/* =========================================================
+   AUTHENTICATION & AUTHORIZATION MIDDLEWARE
+========================================================= */
+
+// Memastikan user sudah login dan session masih valid
+const authenticateUser = async (req, res, next) => {
+  try {
+    const token = getSessionToken(req);
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Silakan login terlebih dahulu.",
+      });
+    }
+
+    const tokenHash = hashSessionToken(token);
+
+    const result = await pool.query(
+      `
+      SELECT
+        u.id,
+        u.employee_id,
+        u.performance_employee_id,
+        u.name,
+        u.role,
+        u.is_active,
+        u.must_change_password,
+        u.last_login_at
+      FROM user_sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = $1
+        AND s.expires_at > NOW()
+        AND s.revoked_at IS NULL
+        AND u.is_active = TRUE
+      LIMIT 1
+      `,
+      [tokenHash],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "Session tidak valid atau sudah berakhir.",
+      });
+    }
+
+    // Identitas user berasal dari database,
+    // bukan dari request frontend.
+    req.user = {
+      ...result.rows[0],
+      role: String(result.rows[0].role || "")
+        .trim()
+        .toLowerCase(),
+      performance_employee_id: result.rows[0].performance_employee_id == null ? null : Number(result.rows[0].performance_employee_id),
+    };
+
+    console.log("AUTHENTICATED USER:", {
+      employee_id: req.user.employee_id,
+      role: req.user.role,
+      performance_employee_id: req.user.performance_employee_id,
+    });
+
+    next();
+  } catch (error) {
+    console.error("Authentication middleware error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Gagal memvalidasi autentikasi.",
+    });
+  }
+};
+
+
+// Memeriksa role user
+const authorizeRole = (...allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Silakan login.",
+      });
+    }
+
+    const userRole = String(req.user.role || "")
+      .trim()
+      .toLowerCase();
+
+    const normalizedAllowedRoles = allowedRoles.map((role) => String(role).trim().toLowerCase());
+
+    if (!normalizedAllowedRoles.includes(userRole)) {
+      console.error("ROLE ACCESS DENIED:", {
+        employee_id: req.user.employee_id,
+        user_role: userRole,
+        allowed_roles: normalizedAllowedRoles,
+      });
+
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden. Kamu tidak memiliki akses.",
+      });
+    }
+
+    next();
+  };
+};
+
+
+
+// =========================================================
+// AUTHENTICATION API
+// =========================================================
+
+// LOGIN
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { employee_id, password } = req.body || {};
+
+    if (
+      typeof employee_id !== "string" ||
+      typeof password !== "string" ||
+      !employee_id.trim() ||
+      !password
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Employee ID dan password wajib diisi.",
+      });
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        id,
+        employee_id,
+        name,
+        password_hash,
+        role,
+        is_active,
+        must_change_password
+      FROM users
+      WHERE employee_id = $1
+      LIMIT 1
+      `,
+      [employee_id.trim()]
+    );
+
+    const user = result.rows[0];
+
+    if (!user || !user.is_active) {
+      return res.status(401).json({
+        success: false,
+        message: "Employee ID atau password salah.",
+      });
+    }
+
+    const passwordValid = await bcrypt.compare(
+      password,
+      user.password_hash
+    );
+
+    if (!passwordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Employee ID atau password salah.",
+      });
+    }
+
+    if (!["admin", "employee"].includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Role akun tidak valid.",
+      });
+    }
+
+    const token = createSessionToken();
+    const tokenHash = hashSessionToken(token);
+
+    await pool.query(
+      `
+      INSERT INTO user_sessions (
+        user_id,
+        token_hash,
+        expires_at
+      )
+      VALUES (
+        $1,
+        $2,
+        NOW() + ($3 * INTERVAL '1 second')
+      )
+      `,
+      [user.id, tokenHash, SESSION_DURATION_SECONDS]
+    );
+
+    await pool.query(
+      `
+      UPDATE users
+      SET last_login_at = NOW(),
+          updated_at = NOW()
+      WHERE id = $1
+      `,
+      [user.id]
+    );
+
+    setSessionCookie(req, res, token);
+
+    return res.status(200).json({
+      success: true,
+      message: "Login berhasil.",
+      user: {
+        id: user.id,
+        employee_id: user.employee_id,
+        name: user.name,
+        role: user.role,
+        is_active: user.is_active,
+        must_change_password: user.must_change_password,
+        last_login_at: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error("Login API error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Terjadi kesalahan saat login.",
+    });
+  }
+});
+
+// CHECK CURRENT SESSION
+app.get("/api/auth/me", async (req, res) => {
+  try {
+    const token = getSessionToken(req);
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Session tidak ditemukan.",
+      });
+    }
+
+    const tokenHash = hashSessionToken(token);
+
+    const result = await pool.query(
+      `
+      SELECT
+        u.id,
+        u.employee_id,
+        u.performance_employee_id,
+        u.name,
+        u.role,
+        u.is_active,
+        u.must_change_password,
+        u.last_login_at
+      FROM user_sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = $1
+        AND s.expires_at > NOW()
+        AND s.revoked_at IS NULL
+        AND u.is_active = TRUE
+      LIMIT 1
+      `,
+      [tokenHash],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "Session tidak valid atau sudah berakhir.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Auth me API error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Gagal memeriksa session.",
+    });
+  }
+});
+
+// LOGOUT
+app.post("/api/auth/logout", async (req, res) => {
+  try {
+    const token = getSessionToken(req);
+
+    if (token) {
+      const tokenHash = hashSessionToken(token);
+
+      await pool.query(
+        `
+        UPDATE user_sessions
+        SET revoked_at = NOW()
+        WHERE token_hash = $1
+          AND revoked_at IS NULL
+        `,
+        [tokenHash]
+      );
+    }
+
+    clearSessionCookie(req, res);
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout berhasil.",
+    });
+  } catch (error) {
+    console.error("Logout API error:", error);
+
+    clearSessionCookie(req, res);
+
+    return res.status(500).json({
+      success: false,
+      message: "Terjadi kesalahan saat logout.",
+    });
+  }
+});
+
+
+// =========================================================
+// EMPLOYEE MY PERFORMANCE
+// =========================================================
+
+app.get(
+  "/api/employee/my-performance",
+  authenticateUser,
+  authorizeRole("employee"),
+  async (req, res) => {
+    try {
+      const performanceEmployeeId = Number(
+        req.user.performance_employee_id
+      );
+
+      if (
+        !Number.isInteger(performanceEmployeeId) ||
+        performanceEmployeeId <= 0
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Akun belum terhubung dengan data karyawan.",
+        });
+      }
+
+      const [personalResult, topThreeResult, totalResult] =
+        await Promise.all([
+          // Data performance milik karyawan yang login
+          pool.query(
+            `
+              SELECT
+                v.*,
+                p.employee_id,
+                p.image_url
+              FROM vw_performance_assessment v
+              JOIN performance_employee_photos p
+                ON LOWER(TRIM(v.employee_name)) =
+                   LOWER(TRIM(p.employee_name))
+              WHERE p.employee_id = $1
+              ORDER BY v.period_month ASC
+            `,
+            [performanceEmployeeId]
+          ),
+
+          // Top 3 seluruh karyawan untuk setiap periode
+          pool.query(`
+            WITH ranked_employees AS (
+              SELECT
+                v.*,
+                p.employee_id,
+                p.image_url,
+                ROW_NUMBER() OVER (
+                  PARTITION BY v.period_month
+                  ORDER BY
+                    v.final_score DESC,
+                    v.employee_name ASC
+                ) AS top_position
+              FROM vw_performance_assessment v
+              LEFT JOIN performance_employee_photos p
+                ON LOWER(TRIM(v.employee_name)) =
+                   LOWER(TRIM(p.employee_name))
+            )
+            SELECT *
+            FROM ranked_employees
+            WHERE top_position <= 3
+            ORDER BY period_month ASC, top_position ASC
+          `),
+
+          // Total karyawan yang memiliki penilaian per periode
+          pool.query(`
+            SELECT
+              period_month,
+              COUNT(*)::INTEGER AS total_employees
+            FROM vw_performance_assessment
+            GROUP BY period_month
+            ORDER BY period_month ASC
+          `),
+        ]);
+
+      const periods = [
+        ...new Set(
+          personalResult.rows.map((row) =>
+            String(row.period_month).slice(0, 7)
+          )
+        ),
+      ].sort();
+
+      const topThreeByPeriod = {};
+
+      for (const row of topThreeResult.rows) {
+        const period = String(row.period_month).slice(0, 7);
+
+        if (!topThreeByPeriod[period]) {
+          topThreeByPeriod[period] = [];
+        }
+
+        topThreeByPeriod[period].push(row);
+      }
+
+      const totalByPeriod = {};
+
+      for (const row of totalResult.rows) {
+        const period = String(row.period_month).slice(0, 7);
+        totalByPeriod[period] = Number(row.total_employees);
+      }
+
+      return res.status(200).json({
+        success: true,
+        personal: personalResult.rows,
+        periods,
+        topThreeByPeriod,
+        totalByPeriod,
+      });
+    } catch (error) {
+      console.error("Employee My Performance API error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengambil data My Performance.",
+        error: error.message,
+      });
+    }
+  }
+);
+
+
+/* =========================================================
+   CHANGE PASSWORD - ADMIN & EMPLOYEE
+========================================================= */
+
+app.post(
+  "/api/auth/change-password",
+  authenticateUser,
+  authorizeRole("admin", "employee"),
+  async (req, res) => {
+    try {
+      const {
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      } = req.body || {};
+
+      // Validasi input
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "Semua field password wajib diisi.",
+        });
+      }
+
+      // Validasi panjang password baru
+      if (typeof newPassword !== "string" || newPassword.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: "Password baru minimal 8 karakter.",
+        });
+      }
+
+      // Validasi konfirmasi password
+      if (newPassword !== confirmPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "Konfirmasi password tidak cocok.",
+        });
+      }
+
+      // Password baru harus berbeda dari password lama
+      if (currentPassword === newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "Password baru harus berbeda dari password lama.",
+        });
+      }
+
+      // Ambil password hash berdasarkan user yang login
+      const userResult = await pool.query(
+        `
+        SELECT id, password_hash
+        FROM users
+        WHERE id = $1
+          AND is_active = TRUE
+        LIMIT 1
+        `,
+        [req.user.id]
+      );
+
+      if (userResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Akun pengguna tidak ditemukan.",
+        });
+      }
+
+      const user = userResult.rows[0];
+
+      // Validasi password lama
+      const passwordValid = await bcrypt.compare(
+        currentPassword,
+        user.password_hash
+      );
+
+      if (!passwordValid) {
+        return res.status(400).json({
+          success: false,
+          message: "Password lama yang kamu masukkan salah.",
+        });
+      }
+
+      // Hash password baru
+      const newPasswordHash = await bcrypt.hash(newPassword, 12);
+
+      // Simpan password baru
+      await pool.query(
+        `
+        UPDATE users
+        SET password_hash = $1,
+            must_change_password = FALSE,
+            updated_at = NOW()
+        WHERE id = $2
+        `,
+        [newPasswordHash, req.user.id]
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Password berhasil diperbarui.",
+      });
+
+    } catch (error) {
+      console.error("Change Password API error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Terjadi kesalahan saat mengubah password.",
+      });
+    }
+  }
+);
+
+
+/* =========================================================
+   PROTECT ALL EXISTING DASHBOARD APIs
+========================================================= */
+
+// Semua endpoint API setelah bagian ini wajib login.
+// Seluruh endpoint yang sudah ada saat ini hanya untuk admin.
+app.use("/api", authenticateUser, authorizeRole("admin"));
+
+
 
 // =========================================================
 // TEST DATABASE
