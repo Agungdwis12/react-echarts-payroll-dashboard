@@ -82,41 +82,12 @@ export const getPerformancePeriod = () => fetchDashboardData("performance/period
 ========================================= */
 
 export interface MyPerformanceResponse {
-  success: boolean;
   personal: any[];
   periods: string[];
   topThreeByPeriod: Record<string, any[]>;
   totalByPeriod: Record<string, number>;
 }
 
-
 export const getMyPerformanceData = async (): Promise<MyPerformanceResponse> => {
-  const response = await fetch(`${API_URL}/performance/my-performance`, {
-    method: "GET",
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  if (response.status === 401) {
-    throw new Error("Session berakhir atau kamu belum login.");
-  }
-
-  if (response.status === 403) {
-    throw new Error("Kamu tidak memiliki akses ke data ini.");
-  }
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch employee performance: ${response.status}`);
-  }
-
-  const result: MyPerformanceResponse = await response.json();
-
-  if (result.success === false) {
-    throw new Error("Gagal mengambil data My Performance.");
-  }
-
-  return result;
+  return fetchDashboardData("performance/my-performance");
 };
