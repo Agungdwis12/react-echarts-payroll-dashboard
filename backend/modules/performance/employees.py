@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 
-from backend.database import engine
+from database import engine
 
 router = APIRouter()
 

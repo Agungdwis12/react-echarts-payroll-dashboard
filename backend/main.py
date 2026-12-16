@@ -11,8 +11,7 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-from backend.modules.performance.router import router as performance_router
-
+from modules.performance.router import router as performance_router
 # Load environment variables before importing modules that may read them.
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BACKEND_DIR.parent
