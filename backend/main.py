@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
+from backend.modules.performance.router import router as performance_router
 
 # Load environment variables before importing modules that may read them.
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -48,6 +49,8 @@ app = FastAPI(
     description="API untuk membaca dan memeriksa file payroll",
     version="1.1.0",
 )
+
+app.include_router(performance_router)
 
 app.add_middleware(
     CORSMiddleware,
