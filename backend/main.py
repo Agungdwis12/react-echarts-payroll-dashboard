@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-from modules.performance.router import router as performance_router
+
 # Load environment variables before importing modules that may read them.
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BACKEND_DIR.parent
@@ -37,6 +37,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import get_database_url
 from config import TABLE_CONFIG
+from modules.performance.router import router as performance_router
 
 
 # =========================================================
@@ -60,8 +61,6 @@ app.add_middleware(
         "http://127.0.0.1:5174",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-           # Production React Dashboard
-        "https://react-echarts-payroll-dashboard.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],

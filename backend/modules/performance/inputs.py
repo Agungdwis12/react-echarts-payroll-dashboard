@@ -1,9 +1,10 @@
+
 import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text, bindparam, Integer
+from sqlalchemy import text, bindparam
 
 from database import engine
 
@@ -66,6 +67,10 @@ def parse_attitude(value):
     return number / 100
 
 
+# ============================================================
+# GET PERFORMANCE INPUTS
+# ============================================================
+
 @router.get("/inputs")
 def get_performance_inputs(
     period: str,
@@ -120,7 +125,10 @@ def get_performance_inputs(
                 AND pi.period_month = CAST(:period AS DATE)
 
             WHERE
-                (:unit_id IS NULL OR e.unit_id = :unit_id)
+                (
+                    CAST(:unit_id AS INTEGER) IS NULL
+                    OR e.unit_id = CAST(:unit_id AS INTEGER)
+                )
                 AND u.is_active = TRUE
 
             ORDER BY
@@ -147,12 +155,20 @@ def get_performance_inputs(
         }
 
     except Exception as error:
-        print("Performance inputs GET error:", str(error))
+        import traceback
+
+        print("Performance inputs GET error:")
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail="Failed to fetch performance inputs"
         )
 
+
+# ============================================================
+# POST SAVE PERFORMANCE INPUTS
+# ============================================================
 
 @router.post("/inputs")
 def save_performance_inputs(payload: InputsRequest):
@@ -374,8 +390,88 @@ def save_performance_inputs(payload: InputsRequest):
         )
 
     except Exception as error:
-        print("Performance inputs POST error:", str(error))
+        import traceback
+
+        print("Performance inputs POST error:")
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail="Failed to save performance inputs"
+        )
+
+
+# ============================================================
+# DELETE PERFORMANCE INPUT
+# ============================================================
+
+@router.delete("/inputs/{employee_id}")
+def delete_performance_input(employee_id: int, period: str):
+
+    # VALIDATE EMPLOYEE ID
+    if employee_id <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid employee_id."
+        )
+
+    # VALIDATE PERIOD
+    if not re.fullmatch(r"\d{4}-\d{2}", period):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid period. Use YYYY-MM format."
+        )
+
+    try:
+        from datetime import datetime
+
+        datetime.strptime(period, "%Y-%m")
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid month."
+        )
+
+    try:
+        delete_query = text("""
+            DELETE FROM performance_inputs
+            WHERE employee_id = :employee_id
+            AND period_month = CAST(:period AS DATE)
+        """)
+
+        with engine.begin() as connection:
+            result = connection.execute(
+                delete_query,
+                {
+                    "employee_id": employee_id,
+                    "period": f"{period}-01"
+                }
+            )
+
+        if result.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Performance input not found."
+            )
+
+        return {
+            "success": True,
+            "message": "Performance input deleted successfully.",
+            "employee_id": employee_id,
+            "period": period
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        import traceback
+
+        print("Performance inputs DELETE error:")
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to delete performance input."
         )

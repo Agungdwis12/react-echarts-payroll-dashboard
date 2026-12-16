@@ -1,3 +1,4 @@
+
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 
@@ -23,7 +24,10 @@ def get_performance_employees(
             LEFT JOIN performance_units u
                 ON e.unit_id = u.id
             WHERE
-                (:unit_id IS NULL OR e.unit_id = :unit_id)
+                (
+                    CAST(:unit_id AS INTEGER) IS NULL
+                    OR e.unit_id = CAST(:unit_id AS INTEGER)
+                )
                 AND u.is_active = TRUE
             ORDER BY e.employee_name ASC
         """)
@@ -43,7 +47,11 @@ def get_performance_employees(
         }
 
     except Exception as error:
-        print("Performance employees GET error:", str(error))
+        import traceback
+
+        print("Performance employees GET error:")
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail="Failed to fetch performance employees"

@@ -41,12 +41,12 @@ def get_performance_units(
                 is_total
             FROM vw_performance_unit
             WHERE
-                (:selected_period IS NULL
-                 OR period_month = CAST(:selected_period AS DATE))
+                (CAST(:selected_period AS DATE) IS NULL
+                OR period_month = CAST(:selected_period AS DATE))
             ORDER BY
                 is_total ASC,
                 unit_name ASC
-        """)
+            """)
 
         with engine.connect() as connection:
             rows = connection.execute(
@@ -67,8 +67,12 @@ def get_performance_units(
         }
 
     except Exception as error:
-        print("Performance unit GET error:", str(error))
+        import traceback
+
+        print("Performance unit GET error:")
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
-            detail="Failed to fetch performance unit"
+            detail=str(error)
         )

@@ -26,12 +26,12 @@ def get_performance_assessment(
             FROM vw_performance_assessment v
             LEFT JOIN performance_employee_photos p
                 ON LOWER(TRIM(v.employee_name))
-                   = LOWER(TRIM(p.employee_name))
+                = LOWER(TRIM(p.employee_name))
             WHERE
-                (:selected_period IS NULL
-                 OR v.period_month = CAST(:selected_period AS DATE))
+                (CAST(:selected_period AS DATE) IS NULL
+                OR v.period_month = CAST(:selected_period AS DATE))
             ORDER BY
-                v.ranking ASC NULLS LAST,
+                v.ranking ASC,
                 v.employee_name ASC
         """)
 
@@ -54,8 +54,12 @@ def get_performance_assessment(
         }
 
     except Exception as error:
-        print("Performance assessment GET error:", str(error))
+        import traceback
+
+        print("Performance assessment GET error:")
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
-            detail="Failed to fetch performance assessment"
+            detail=str(error)
         )
