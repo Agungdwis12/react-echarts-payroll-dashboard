@@ -35,8 +35,9 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Query, Body
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.database import get_database_url
-from backend.config import TABLE_CONFIG
+from database import get_database_url
+from config import TABLE_CONFIG
+from modules.performance.router import router as performance_router
 
 
 # =========================================================
@@ -48,6 +49,8 @@ app = FastAPI(
     description="API untuk membaca dan memeriksa file payroll",
     version="1.1.0",
 )
+
+app.include_router(performance_router)
 
 app.add_middleware(
     CORSMiddleware,
