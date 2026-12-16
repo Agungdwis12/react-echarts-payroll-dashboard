@@ -89,36 +89,34 @@ export interface MyPerformanceResponse {
   totalByPeriod: Record<string, number>;
 }
 
-export const getMyPerformanceData =
-  async (): Promise<MyPerformanceResponse> => {
-    const response = await fetch(`${API_URL}/employee/my-performance`, {
-      method: "GET",
-      cache: "no-store",
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-      },
-    });
 
-    if (response.status === 401) {
-      throw new Error("Session berakhir atau kamu belum login.");
-    }
+export const getMyPerformanceData = async (): Promise<MyPerformanceResponse> => {
+  const response = await fetch(`${API_URL}/performance/my-performance`, {
+    method: "GET",
+    cache: "no-store",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
 
-    if (response.status === 403) {
-      throw new Error("Kamu tidak memiliki akses ke data ini.");
-    }
+  if (response.status === 401) {
+    throw new Error("Session berakhir atau kamu belum login.");
+  }
 
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch employee performance: ${response.status}`
-      );
-    }
+  if (response.status === 403) {
+    throw new Error("Kamu tidak memiliki akses ke data ini.");
+  }
 
-    const result: MyPerformanceResponse = await response.json();
+  if (!response.ok) {
+    throw new Error(`Failed to fetch employee performance: ${response.status}`);
+  }
 
-    if (result.success === false) {
-      throw new Error("Gagal mengambil data My Performance.");
-    }
+  const result: MyPerformanceResponse = await response.json();
 
-    return result;
-  };
+  if (result.success === false) {
+    throw new Error("Gagal mengambil data My Performance.");
+  }
+
+  return result;
+};
