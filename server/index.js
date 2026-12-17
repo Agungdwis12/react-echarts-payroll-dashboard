@@ -35,6 +35,7 @@ console.log("CA loaded:", ca.length, "characters");
 // DATABASE POOL
 // =========================================================
 
+
 const pool = new Pool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT),
@@ -43,21 +44,23 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
 
   ssl: {
-    ca: ca,
+    ca,
     rejectUnauthorized: true,
   },
 
-  // Batasi jumlah koneksi aktif
+  // Maksimal 3 koneksi per instance Node.js
   max: 3,
 
-  // Tutup koneksi yang idle selama 30 detik
-  idleTimeoutMillis: 30000,
+  // Tidak mempertahankan koneksi minimum
+  min: 0,
 
-  // Timeout saat menunggu koneksi
-  connectionTimeoutMillis: 10000,
+  // Tutup koneksi 1 detik setelah tidak digunakan
+  idleTimeoutMillis: 1000,
+
+  // Jika database tidak tersedia, jangan menunggu terlalu lama
+  connectionTimeoutMillis: 5000,
 });
 
-// Handle error dari koneksi idle
 pool.on("error", (error) => {
   console.error("Unexpected PostgreSQL pool error:", error);
 });
