@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Loader2, LockKeyhole, UserRound } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -13,7 +13,6 @@ const LoginForm: React.FC = () => {
 
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -28,31 +27,34 @@ const LoginForm: React.FC = () => {
     try {
       setIsSubmitting(true);
 
+      // LOGIN
       await login({
         employee_id: employeeId.trim(),
         password,
       });
 
-      // Ambil role pengguna setelah login berhasil.
-      // Role employee diarahkan ke My Performance.
-      // Role admin diarahkan ke halaman Home.
-      const currentUser = await fetch("/api/auth/me", {
+      // AMBIL INFORMASI USER
+      const response = await fetch("/api/auth/me", {
         credentials: "include",
-      }).then((response) => {
-        if (!response.ok) {
-          throw new Error("Gagal mengambil informasi pengguna.");
-        }
-        return response.json();
       });
 
+      if (!response.ok) {
+        throw new Error("Gagal mengambil informasi pengguna.");
+      }
+
+      const currentUser = await response.json();
       const role = currentUser.user?.role;
 
+      // REDIRECT BERDASARKAN ROLE
+      // Tidak menggunakan halaman terakhir yang dibuka.
       if (role === "employee") {
-        navigate("/dashboard/my-performance", { replace: true });
+        navigate("/dashboard/my-performance", {
+          replace: true,
+        });
       } else if (role === "admin") {
-        const requestedPath = location.state?.from?.pathname;
-
-        navigate(requestedPath && requestedPath !== "/login" ? requestedPath : "/home", { replace: true });
+        navigate("/home", {
+          replace: true,
+        });
       } else {
         setErrorMessage("Role pengguna tidak dikenali.");
       }
@@ -65,6 +67,7 @@ const LoginForm: React.FC = () => {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* EMPLOYEE ID */}
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-300">Employee ID</label>
 
@@ -84,6 +87,7 @@ const LoginForm: React.FC = () => {
         </div>
       </div>
 
+      {/* PASSWORD */}
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-300">Password</label>
 
@@ -96,8 +100,10 @@ const LoginForm: React.FC = () => {
         </div>
       </div>
 
+      {/* ERROR MESSAGE */}
       {errorMessage && <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{errorMessage}</div>}
 
+      {/* LOGIN BUTTON */}
       <button
         type="submit"
         disabled={isSubmitting}
