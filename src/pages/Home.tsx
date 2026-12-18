@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Search, LayoutGrid, FileBarChart, Wallet, ChartNoAxesColumnIncreasing, Database } from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
 
 import HomeImage from "../assets/Home.png";
 
@@ -43,6 +44,7 @@ const modules = [
 ];
 
 const Home: React.FC = () => {
+  const { user } = useAuth();
   const [search] = useState("");
 
   const filteredModules = useMemo(() => modules.filter((item) => `${item.title} ${item.description}`.toLowerCase().includes(search.toLowerCase())), [search]);
@@ -57,7 +59,7 @@ const Home: React.FC = () => {
         <div className="grid items-center gap-5 md:grid-cols-[1fr_0.9fr] lg:gap-7">
           <div className="max-w-[620px]">
             <p className="text-sm text-slate-300">
-              Selamat datang, <span className="font-bold text-white">Payroll User</span>
+              Selamat datang, <span className="font-bold text-white">{user?.name ?? "Administrator"}</span>
             </p>
 
             <h1 className="mt-3 text-2xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-3xl lg:text-[2.15rem] xl:text-4xl">
