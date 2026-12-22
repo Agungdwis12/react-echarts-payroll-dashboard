@@ -39,7 +39,6 @@ from database import get_database_url
 from config import TABLE_CONFIG
 from modules.performance.router import router as performance_router
 
-
 # =========================================================
 # FASTAPI APP
 # =========================================================
@@ -52,9 +51,14 @@ app = FastAPI(
 
 app.include_router(performance_router)
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        # Frontend Production
+        "https://react-echarts-payroll-dashboard.vercel.app",
+
+        # Local Development
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5174",

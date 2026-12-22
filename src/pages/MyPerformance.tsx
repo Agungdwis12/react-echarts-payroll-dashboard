@@ -1146,7 +1146,7 @@ export default function MyPerformance() {
                 </div>
               </div>
 
-              <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 content-start items-start gap-2">
                 {historyItems.map((item) => {
                   const period = item.period_key;
                   const active = period === selectedPeriod;

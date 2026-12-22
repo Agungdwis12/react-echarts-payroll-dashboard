@@ -85,13 +85,14 @@ def get_my_performance(request: Request):
             personal_query = text("""
                 SELECT
                     v.*,
-                    p.employee_id,
+                    pi.employee_id,
                     p.image_url
                 FROM vw_performance_assessment v
+                JOIN performance_inputs pi
+                    ON pi.id = v.input_id
                 JOIN performance_employee_photos p
-                    ON LOWER(TRIM(v.employee_name)) =
-                       LOWER(TRIM(p.employee_name))
-                WHERE p.employee_id = :employee_id
+                    ON p.employee_id = pi.employee_id
+                WHERE pi.employee_id = :employee_id
                 ORDER BY v.period_month ASC
             """)
 
@@ -110,18 +111,17 @@ def get_my_performance(request: Request):
                 WITH ranked_employees AS (
                     SELECT
                         v.*,
-                        p.employee_id,
+                        pi.employee_id,
                         p.image_url,
                         ROW_NUMBER() OVER (
                             PARTITION BY v.period_month
-                            ORDER BY
-                                v.final_score DESC,
-                                v.employee_name ASC
+                            ORDER BY v.final_score DESC, v.employee_name ASC
                         ) AS top_position
                     FROM vw_performance_assessment v
+                    JOIN performance_inputs pi
+                        ON pi.id = v.input_id
                     LEFT JOIN performance_employee_photos p
-                        ON LOWER(TRIM(v.employee_name)) =
-                           LOWER(TRIM(p.employee_name))
+                        ON p.employee_id = pi.employee_id
                 )
                 SELECT *
                 FROM ranked_employees
@@ -132,7 +132,6 @@ def get_my_performance(request: Request):
             top_three_rows = connection.execute(
                 top_three_query
             ).mappings().all()
-
             # Kelompokkan Top 3 berdasarkan periode
             top_three_by_period = {}
 
