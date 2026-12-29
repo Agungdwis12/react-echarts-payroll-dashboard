@@ -484,9 +484,8 @@ const BappDashboard: React.FC = () => {
 
     const isPeriodFiltered = selectedMonths.length > 0 || selectedYears.length > 0;
     const visibleEntries = isPeriodFiltered ? sortedEntries : sortedEntries.slice(-8);
-
-    const categories = visibleEntries.map((item) => (selectedYears.length === 1 ? monthNames[item.monthIndex] : `${monthNames[item.monthIndex]} '${item.year.slice(-2)}`));
-
+    const categories = visibleEntries.map((item) => `${monthNames[item.monthIndex]} ${item.year}`);
+    
     return {
       categories,
       series: [

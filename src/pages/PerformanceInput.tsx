@@ -150,6 +150,10 @@ export default function PerformanceInput() {
   const [showAddPeriodModal, setShowAddPeriodModal] = useState(false);
   const [newPeriod, setNewPeriod] = useState("");
   const [creatingPeriod, setCreatingPeriod] = useState(false);
+  const [showDeletePeriodConfirm, setShowDeletePeriodConfirm] = useState(false);
+  const [deletingPeriod, setDeletingPeriod] = useState(false);
+  const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
+  const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
 
   const showNotice = (message: string, type: "success" | "error" | "info" = "info") => {
     setNotice(message);
@@ -422,6 +426,42 @@ export default function PerformanceInput() {
     }
   };
 
+  // =====================================================
+  // DELETE EMPTY PERFORMANCE PERIOD
+  // Backend wajib menolak penghapusan (HTTP 409) jika periode
+  // masih memiliki data input kinerja.
+  // =====================================================
+  const handleDeletePeriod = async () => {
+    if (!period || !availablePeriods.includes(period)) {
+      showNotice("Pilih periode yang valid untuk dihapus.", "error");
+      return;
+    }
+
+    setDeletingPeriod(true);
+    setNotice("");
+
+    try {
+      const params = new URLSearchParams({ period });
+      const response = await fetch(`${API}/periode?${params.toString()}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(response.status === 409 ? "Periode tidak dapat dihapus karena sudah memiliki data kinerja." : result.message || "Gagal menghapus periode.");
+      }
+
+      setShowDeletePeriodConfirm(false);
+      setRows([]);
+      await loadPeriods();
+      showNotice(`Periode ${formatMonth(period)} berhasil dihapus.`, "success");
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : "Gagal menghapus periode.", "error");
+    } finally {
+      setDeletingPeriod(false);
+    }
+  };
+
   const activeUnit = units.find((unit) => String(unit.unit_id) === selectedUnit);
   const availableYears = [...new Set(availablePeriods.map((value) => value.slice(0, 4)))].sort();
   const availableMonths = availablePeriods.filter((value) => value.startsWith(`${selectedYear}-`)).map((value) => value.slice(5, 7));
@@ -445,7 +485,7 @@ export default function PerformanceInput() {
         <section className="grid grid-cols-3 items-end gap-3 rounded-2xl border border-[#234466] bg-[#0D213A] p-4 shadow-xl shadow-black/10 xl:grid-cols-[0.8fr_0.7fr_1fr_1.25fr_auto]">
           {/* FILTER BULAN */}
           <div className="min-w-0">
-            <span className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+            <span className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-300">
               <CalendarDays size={15} /> Bulan
             </span>
             <FilterDropdown
@@ -470,19 +510,19 @@ export default function PerformanceInput() {
                       setSelectedMonth(month.value);
                       setOpenMonthFilter(false);
                     }}
-                    className={`w-full rounded-md px-2 py-1.5 text-left text-[10px] transition hover:bg-[#203650] ${selectedMonth === month.value ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
+                    className={`w-full rounded-md px-2 py-1.5 text-left text-[11px] transition hover:bg-[#203650] ${selectedMonth === month.value ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
                   >
                     {month.label}
                   </button>
                 ))}
-                {monthOptions.length === 0 && <p className="px-2 py-1.5 text-[10px] text-slate-400">Tidak ada bulan tersedia untuk tahun ini.</p>}
+                {monthOptions.length === 0 && <p className="px-2 py-1.5 text-[11px] text-slate-400">Tidak ada bulan tersedia untuk tahun ini.</p>}
               </div>
             </FilterDropdown>
           </div>
 
           {/* FILTER TAHUN */}
           <div className="min-w-0">
-            <span className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">Tahun</span>
+            <span className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-300">Tahun</span>
             <FilterDropdown
               open={openYearFilter}
               onClick={() => {
@@ -509,19 +549,19 @@ export default function PerformanceInput() {
                       }
                       setOpenYearFilter(false);
                     }}
-                    className={`w-full rounded-md px-2 py-1.5 text-left text-[10px] transition hover:bg-[#203650] ${selectedYear === year ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
+                    className={`w-full rounded-md px-2 py-1.5 text-left text-[11px] transition hover:bg-[#203650] ${selectedYear === year ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
                   >
                     {year}
                   </button>
                 ))}
-                {availableYears.length === 0 && <p className="px-2 py-1.5 text-[10px] text-slate-400">Tidak ada tahun tersedia.</p>}
+                {availableYears.length === 0 && <p className="px-2 py-1.5 text-[11px] text-slate-400">Tidak ada tahun tersedia.</p>}
               </div>
             </FilterDropdown>
           </div>
 
           {/* FILTER UNIT */}
           <div className="min-w-0">
-            <span className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+            <span className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-300">
               <Users size={15} /> Filter Unit
             </span>
             <FilterDropdown
@@ -545,7 +585,7 @@ export default function PerformanceInput() {
                     setSelectedUnit("");
                     setOpenUnitFilter(false);
                   }}
-                  className={`w-full rounded-md px-2 py-1.5 text-left text-[10px] transition hover:bg-[#203650] ${!selectedUnit ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
+                  className={`w-full rounded-md px-2 py-1.5 text-left text-[11px] transition hover:bg-[#203650] ${!selectedUnit ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
                 >
                   Semua Karyawan
                 </button>
@@ -559,12 +599,12 @@ export default function PerformanceInput() {
                       setSelectedUnit(String(unit.unit_id));
                       setOpenUnitFilter(false);
                     }}
-                    className={`w-full rounded-md px-2 py-1.5 text-left text-[10px] transition hover:bg-[#203650] ${selectedUnit === String(unit.unit_id) ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
+                    className={`w-full rounded-md px-2 py-1.5 text-left text-[11px] transition hover:bg-[#203650] ${selectedUnit === String(unit.unit_id) ? "bg-blue-500/15 text-blue-200" : "text-slate-200"}`}
                   >
                     {unit.unit_name}
                   </button>
                 ))}
-                {units.length === 0 && <p className="px-2 py-1.5 text-[10px] text-slate-400">Tidak ada unit tersedia.</p>}
+                {units.length === 0 && <p className="px-2 py-1.5 text-[11px] text-slate-400">Tidak ada unit tersedia.</p>}
               </div>
             </FilterDropdown>
           </div>
@@ -585,6 +625,16 @@ export default function PerformanceInput() {
 
           {/* ACTIONS */}
           <div className="col-span-3 flex flex-wrap gap-2 xl:col-span-1 xl:justify-end">
+            <button
+              type="button"
+              onClick={() => setShowDeletePeriodConfirm(true)}
+              disabled={!period || !availablePeriods.includes(period) || deletingPeriod}
+              title="Hapus periode yang sedang dipilih"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#DC2626] bg-[#B91C1C] px-3 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-950/30 transition hover:border-[#F87171] hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:border-[#3A506B] disabled:bg-[#263B54] disabled:text-[#8FA6BE] disabled:shadow-none"
+            >
+              <Trash2 size={15} />
+              Hapus Periode
+            </button>
             <button
               type="button"
               onClick={openAddPeriodModal}
@@ -630,7 +680,7 @@ export default function PerformanceInput() {
                 <col style={{ width: "120px" }} />
               </colgroup>
               <thead className="sticky top-0 z-20">
-                <tr className="bg-[#102D4C] text-center text-[10px] font-semibold text-blue-100">
+                <tr className="bg-[#102D4C] text-center text-[12px] font-semibold text-blue-100">
                   <th className="border-b border-r border-[#244565] bg-[#102D4C] px-2 py-2">No</th>
                   <th className="border-b border-r border-[#244565] bg-[#102D4C] px-3 py-2 text-left">Karyawan</th>
                   {fields.map((field) => (
@@ -643,7 +693,7 @@ export default function PerformanceInput() {
                 </tr>
               </thead>
 
-              <tbody>
+              <tbody className="font-sans">
                 {loading ? (
                   <tr>
                     <td colSpan={12} className="px-4 py-16 text-center text-slate-400">
@@ -657,13 +707,13 @@ export default function PerformanceInput() {
                     const filled = isFilled(row);
                     return (
                       <tr key={row.employee_id} className="bg-[#0A1E34] even:bg-[#0D233B] hover:bg-[#102A46] transition">
-                        <td className="border-b border-r border-[#1B3855] bg-[#0A1E34] px-2 py-2 text-center text-[11px] text-slate-400 even:bg-[#0D233B]">{index + 1}</td>
+                        <td className="border-b border-r border-[#1B3855] bg-[#0A1E34] px-2 py-2 text-center text-[12px] text-slate-400 even:bg-[#0D233B]">{index + 1}</td>
 
                         <td className="border-b border-r border-[#1B3855] bg-[#0A1E34] px-3 py-2 even:bg-[#0D233B]">
-                          <div className="text-xs font-semibold text-slate-100">{row.employee_name}</div>
-                          <div className="mt-0.5 text-[10px] text-slate-400">{row.position}</div>
+                          <div className="font-sans text-[12px] font-medium leading-normal text-slate-100">{row.employee_name}</div>
+                          <div className="mt-1 font-sans text-[12px] font-normal leading-normal text-slate-400">{row.position}</div>
                           {error && (
-                            <div className="mt-1 flex items-center gap-1 text-[11px] text-rose-300">
+                            <div className="mt-1 flex items-center gap-1 text-[12px] text-rose-300">
                               <AlertCircle size={12} />
                               {error}
                             </div>
@@ -671,7 +721,7 @@ export default function PerformanceInput() {
                         </td>
 
                         {fields.map((field) => (
-                          <td key={field.key} style={{ minWidth: field.width }} className="border-b border-r border-[#1B3855] px-2 py-2 text-center text-xs text-slate-200">
+                          <td key={field.key} style={{ minWidth: field.width }} className="border-b border-r border-[#1B3855] px-2 py-2 text-center font-sans text-[12px] font-normal text-slate-300">
                             {row[field.key] === "" ? <span className="text-slate-600">-</span> : row[field.key]}
                           </td>
                         ))}
@@ -770,78 +820,236 @@ export default function PerformanceInput() {
           </div>
         </section>
 
-        {showAddPeriodModal && (
+        {showDeletePeriodConfirm && (
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm lg:pl-64"
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-[#020817]/90 p-4 lg:pl-64"
             onMouseDown={(event) => {
-              if (event.target === event.currentTarget && !creatingPeriod) {
-                setShowAddPeriodModal(false);
+              if (event.target === event.currentTarget && !deletingPeriod) {
+                setShowDeletePeriodConfirm(false);
               }
             }}
           >
-            <div role="dialog" aria-modal="true" aria-labelledby="add-performance-period-title" className="w-full max-w-sm overflow-hidden rounded-xl border border-blue-400/20 bg-[#0D1B2B] shadow-2xl shadow-black/60">
-              <div className="flex items-center justify-between border-b border-[#29435E] bg-[#102944] px-4 py-3">
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-period-title"
+              aria-describedby="delete-period-description"
+              className="w-full max-w-sm overflow-hidden rounded-xl border border-[#8F3038] bg-[#0B192B] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
+            >
+              <div className="flex items-center gap-3 border-b border-[#71313A] bg-[#351C2A] px-4 py-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#A83B46] bg-[#7F1D1D] text-white">
+                  <Trash2 size={18} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 id="delete-period-title" className="text-sm font-bold text-white">
+                    Hapus Periode?
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#F3B8BE]">{formatMonth(period)}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingPeriod}
+                  onClick={() => setShowDeletePeriodConfirm(false)}
+                  className="rounded-lg border border-[#71313A] bg-[#4A2632] p-2 text-[#F3D5D8] transition hover:bg-[#63303B] disabled:opacity-50"
+                  aria-label="Tutup konfirmasi hapus periode"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="space-y-3 px-4 py-4">
+                <p id="delete-period-description" className="text-xs leading-relaxed text-[#D0DFEF]">
+                  Kamu akan menghapus periode <strong className="text-white">{formatMonth(period)}</strong>. Tindakan ini hanya boleh dilakukan jika belum ada data kinerja yang tersimpan pada periode tersebut.
+                </p>
+                <div className="rounded-lg border border-[#8F3038] bg-[#351C2A] px-3 py-2.5 text-xs leading-relaxed text-[#F5C6CB]">
+                  <AlertCircle size={14} className="mr-1.5 inline" />
+                  Jika periode sudah memiliki data kinerja, sistem akan menolak penghapusan agar data tidak hilang.
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-[#345779] bg-[#10243B] px-4 py-3">
+                <button
+                  type="button"
+                  disabled={deletingPeriod}
+                  onClick={() => setShowDeletePeriodConfirm(false)}
+                  className="rounded-lg border border-[#426487] bg-[#193653] px-3 py-2 text-xs font-semibold text-[#D7E5F3] transition hover:bg-[#254968] disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingPeriod}
+                  onClick={handleDeletePeriod}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#DC2626] bg-[#B91C1C] px-3 py-2 text-xs font-bold text-white transition hover:border-[#F87171] hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {deletingPeriod ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                  {deletingPeriod ? "Menghapus..." : "Ya, Hapus Periode"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showAddPeriodModal && (
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-[#020817]/90 p-4 lg:pl-64"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !creatingPeriod) {
+                setShowAddPeriodModal(false);
+                setIsMonthDropdownOpen(false);
+                setIsYearDropdownOpen(false);
+              }
+            }}
+          >
+            <div role="dialog" aria-modal="true" aria-labelledby="add-performance-period-title" className="w-full max-w-sm overflow-visible rounded-xl border border-[#345779] bg-[#0B192B] shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+              {/* HEADER */}
+              <div className="flex items-center justify-between rounded-t-xl border-b border-[#345779] bg-[#122B46] px-5 py-4">
                 <div>
-                  <h2 id="add-performance-period-title" className="text-sm font-bold text-white">
+                  <h2 id="add-performance-period-title" className="text-base font-bold tracking-tight text-white">
                     Tambah Periode Kinerja
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-400">Periode baru akan tersedia di filter setelah disimpan.</p>
+                  <p className="mt-1 text-xs font-medium text-[#B5C9DF]">Periode baru akan tersedia di filter setelah disimpan.</p>
                 </div>
                 <button
                   type="button"
                   disabled={creatingPeriod}
-                  onClick={() => setShowAddPeriodModal(false)}
-                  className="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                  onClick={() => {
+                    setShowAddPeriodModal(false);
+                    setIsMonthDropdownOpen(false);
+                    setIsYearDropdownOpen(false);
+                  }}
+                  className="rounded-lg border border-[#345779] bg-[#193653] p-2 text-[#C7D8EA] transition-colors hover:border-[#5B91C4] hover:bg-[#254968] hover:text-white disabled:opacity-50"
                   aria-label="Tutup modal tambah periode"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="space-y-3 px-4 py-4">
+              {/* CONTENT */}
+              <div className="space-y-5 px-5 py-5">
                 <div>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-200">Periode</span>
-                  <div className="grid grid-cols-[1fr_0.85fr] gap-2">
-                    <label className="block">
-                      <span className="mb-1 block text-[10px] text-slate-400">Bulan</span>
-                      <select
-                        value={newPeriod.split("-")[1] || ""}
-                        onChange={(event) => setNewPeriod(`${newPeriod.split("-")[0] || new Date().getFullYear()}-${event.target.value}`)}
-                        className="w-full rounded-lg border border-[#385575] bg-[#091827] px-3 py-2 text-xs text-white outline-none focus:border-blue-400"
+                  <span className="mb-2 block text-sm font-semibold text-white">Periode</span>
+                  <div className="grid grid-cols-[1fr_0.85fr] gap-3">
+                    {/* CUSTOM MONTH DROPDOWN */}
+                    <div className="relative">
+                      <span className="mb-2 block text-xs font-semibold text-[#B8CBE0]">Bulan</span>
+                      <button
+                        type="button"
+                        aria-haspopup="listbox"
+                        aria-expanded={isMonthDropdownOpen}
+                        onClick={() => {
+                          setIsMonthDropdownOpen((open) => !open);
+                          setIsYearDropdownOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg border border-[#3976B9] bg-[#071426] px-3 py-2.5 text-left text-xs font-semibold text-white outline-none transition-colors hover:border-[#60A5FA] focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/40"
                       >
-                        <option value="" disabled>Pilih bulan</option>
-                        {Array.from({ length: 12 }, (_, index) => {
-                          const month = String(index + 1).padStart(2, "0");
-                          return <option key={month} value={month}>{new Date(2000, index, 1).toLocaleDateString("id-ID", { month: "long" })}</option>;
-                        })}
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="mb-1 block text-[10px] text-slate-400">Tahun</span>
-                      <div className="relative">
-                        <CalendarDays size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white" />
-                        <select
-                          value={newPeriod.split("-")[0] || ""}
-                          onChange={(event) => setNewPeriod(`${event.target.value}-${newPeriod.split("-")[1] || "01"}`)}
-                          className="w-full appearance-none rounded-lg border border-[#385575] bg-[#091827] py-2 pl-8 pr-2 text-xs text-white outline-none focus:border-blue-400"
-                        >
-                          {Array.from(new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1, new Date().getFullYear() + 2, ...availablePeriods.map((value) => Number(value.slice(0, 4)))])).sort((a, b) => a - b).map((year) => (
-                            <option key={year} value={year}>{year}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </label>
+                        <span>{newPeriod.split("-")[1] ? new Date(2000, Number(newPeriod.split("-")[1]) - 1, 1).toLocaleDateString("id-ID", { month: "long" }) : "Pilih bulan"}</span>
+                        <svg className={`h-4 w-4 shrink-0 text-[#B8D9FF] transition-transform ${isMonthDropdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+
+                      {isMonthDropdownOpen && (
+                        <div className="absolute left-0 right-0 top-full z-[140] mt-1 max-h-60 overflow-y-auto rounded-lg border border-[#3976B9] bg-[#071426] p-1 shadow-xl shadow-black/60 [scrollbar-color:#3976B9_#0B192B] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#0B192B] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#3976B9] [&::-webkit-scrollbar-thumb:hover]:bg-[#60A5FA]">
+                          <div role="listbox" aria-label="Pilih bulan" className="space-y-0.5">
+                            {Array.from({ length: 12 }, (_, index) => {
+                              const month = String(index + 1).padStart(2, "0");
+                              const monthName = new Date(2000, index, 1).toLocaleDateString("id-ID", { month: "long" });
+                              const selected = newPeriod.split("-")[1] === month;
+                              return (
+                                <button
+                                  key={month}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={selected}
+                                  onClick={() => {
+                                    setNewPeriod(`${newPeriod.split("-")[0] || new Date().getFullYear()}-${month}`);
+                                    setIsMonthDropdownOpen(false);
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition-colors ${selected ? "bg-[#174875] font-bold text-white" : "bg-transparent font-medium text-[#DCEBFA] hover:bg-[#123B63] hover:text-white"}`}
+                                >
+                                  {monthName}
+                                  {selected && <Check size={15} className="text-[#8CC4FF]" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* CUSTOM YEAR DROPDOWN */}
+                    <div className="relative">
+                      <span className="mb-2 block text-xs font-semibold text-[#B8CBE0]">Tahun</span>
+                      <button
+                        type="button"
+                        aria-haspopup="listbox"
+                        aria-expanded={isYearDropdownOpen}
+                        onClick={() => {
+                          setIsYearDropdownOpen((open) => !open);
+                          setIsMonthDropdownOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg border border-[#3976B9] bg-[#071426] px-3 py-2.5 text-left text-xs font-semibold text-white outline-none transition-colors hover:border-[#60A5FA] focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/40"
+                      >
+                        <span className="flex items-center gap-2">
+                          <CalendarDays size={15} className="shrink-0 text-[#91BCE8]" />
+                          {newPeriod.split("-")[0] || new Date().getFullYear()}
+                        </span>
+                        <svg className={`h-4 w-4 shrink-0 text-[#B8D9FF] transition-transform ${isYearDropdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+
+                      {isYearDropdownOpen && (
+                        <div className="absolute left-0 right-0 top-full z-[140] mt-1 max-h-60 overflow-y-auto rounded-lg border border-[#3976B9] bg-[#071426] p-1 shadow-xl shadow-black/60 [scrollbar-color:#3976B9_#0B192B] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#0B192B] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#3976B9] [&::-webkit-scrollbar-thumb:hover]:bg-[#60A5FA]">
+                          <div role="listbox" aria-label="Pilih tahun" className="space-y-0.5">
+                            {Array.from(new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1, new Date().getFullYear() + 2, ...availablePeriods.map((value) => Number(value.slice(0, 4)))]))
+                              .sort((a, b) => a - b)
+                              .map((year) => {
+                                const selected = Number(newPeriod.split("-")[0]) === year;
+                                return (
+                                  <button
+                                    key={year}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    onClick={() => {
+                                      setNewPeriod(`${year}-${newPeriod.split("-")[1] || "01"}`);
+                                      setIsYearDropdownOpen(false);
+                                    }}
+                                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition-colors ${selected ? "bg-[#174875] font-bold text-white" : "bg-transparent font-medium text-[#DCEBFA] hover:bg-[#123B63] hover:text-white"}`}
+                                  >
+                                    {year}
+                                    {selected && <Check size={15} className="text-[#8CC4FF]" />}
+                                  </button>
+                                );
+                              })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-400">Setelah periode dibuat, seluruh karyawan dari master karyawan akan muncul otomatis dengan status Belum Diinput.</p>
+
+                <div className="rounded-lg border border-[#345779] bg-[#102740] px-3.5 py-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 rounded-md bg-[#1D4770] p-1.5">
+                      <Info size={15} className="text-[#B8D9FF]" />
+                    </div>
+                    <p className="text-xs font-medium leading-relaxed text-[#D0DFEF]">
+                      Setelah periode dibuat, seluruh karyawan dari master karyawan akan muncul otomatis dengan status <span className="font-bold text-white">Belum Diinput</span>.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-[#29435E] bg-[#102944] px-4 py-3">
+              {/* FOOTER */}
+              <div className="flex justify-end gap-2 rounded-b-xl border-t border-[#345779] bg-[#10243B] px-5 py-4">
                 <button
                   type="button"
                   disabled={creatingPeriod}
                   onClick={() => setShowAddPeriodModal(false)}
-                  className="rounded-lg border border-[#45617F] bg-[#18324D] px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-[#234462] disabled:opacity-50"
+                  className="rounded-lg border border-[#426487] bg-[#193653] px-4 py-2.5 text-sm font-semibold text-[#D7E5F3] transition-colors hover:border-[#5B91C4] hover:bg-[#254968] hover:text-white disabled:opacity-50"
                 >
                   Batal
                 </button>
@@ -849,11 +1057,11 @@ export default function PerformanceInput() {
                   type="button"
                   disabled={creatingPeriod || !newPeriod}
                   onClick={handleCreatePeriod}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#16A34A] bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-black/30 transition-all hover:border-[#22C55E] hover:bg-[#15803D] active:scale-[0.98] disabled:cursor-not-allowed disabled:border-[#3A506B] disabled:bg-[#263B54] disabled:text-[#8FA6BE] disabled:shadow-none"
                 >
-                  {creatingPeriod ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                  {creatingPeriod ? <Loader2 size={16} strokeWidth={2} className="animate-spin" /> : <CheckCircle2 size={16} strokeWidth={2.2} className="shrink-0" />}
                   {creatingPeriod ? "Menyimpan..." : "Simpan Periode"}
-                </button>
+                </button>{" "}
               </div>
             </div>
           </div>

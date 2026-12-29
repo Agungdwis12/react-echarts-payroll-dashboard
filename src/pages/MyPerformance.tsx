@@ -723,7 +723,8 @@ export default function MyPerformance() {
   // STYLE
   // ===================================================
 
-  const card = "rounded-3xl border border-white/10 bg-gradient-to-b from-[#111E35] to-[#0B1424] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_16px_40px_-20px_rgba(0,0,0,0.6)]";
+  const card =
+    "group relative overflow-hidden rounded-2xl border border-blue-300/15 bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)] transition-all duration-300 hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.35)] motion-reduce:transition-none";
 
   // ===================================================
   // LOADING
@@ -751,9 +752,9 @@ export default function MyPerformance() {
   // ===================================================
 
   return (
-    <div className="w-full min-w-0 max-w-none space-y-3 overflow-x-hidden rounded-2xl bg-[#081426] pb-4 text-white">
-      {/* HEADER */}
-      <div className={`${card} relative z-20 flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between`}>
+    <div className="min-h-full w-full min-w-0 space-y-3 overflow-x-hidden bg-transparent px-0 pb-5 pt-1 font-sans text-[#e9f0f7] sm:space-y-4 max-[768px]:pt-0">
+      {/* HEADER - TANPA WRAPPER BACKGROUND, SAMA SEPERTI TEAM PERFORMANCE */}
+      <header className="relative z-20 mb-3 flex min-w-0 flex-col justify-between gap-3 border-0 bg-transparent p-0 shadow-none sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="bg-gradient-to-r from-white to-cyan-200 bg-clip-text text-lg font-extrabold tracking-tight text-transparent">My Performance</h1>
@@ -862,7 +863,7 @@ export default function MyPerformance() {
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
       {error || !selected ? (
         <div className={`${card} flex min-h-[300px] flex-col items-center justify-center p-6 text-center`}>
@@ -928,12 +929,12 @@ export default function MyPerformance() {
                 <span
                   className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold ${
                     score >= 90
-                      ? "border-emerald-300/25 bg-emerald-400/10 text-emerald-300"
+                      ? "border-emerald-300/25 bg-emerald-400/20 text-white"
                       : score >= 80
-                        ? "border-sky-300/25 bg-sky-400/10 text-sky-300"
+                        ? "border-sky-300/25 bg-sky-400/20 text-white"
                         : score >= 70
-                          ? "border-amber-300/25 bg-amber-400/10 text-amber-300"
-                          : "border-rose-300/25 bg-rose-400/10 text-rose-300"
+                          ? "border-amber-300/25 bg-amber-400/20 text-white"
+                          : "border-rose-300/25 bg-rose-400/20 text-white"
                   }`}
                 >
                   {score >= 90 ? "Sangat Baik" : score >= 80 ? "Baik" : score >= 70 ? "Cukup" : "Kurang"}
@@ -972,214 +973,236 @@ export default function MyPerformance() {
           </div>
 
           {/* 2. PARAMETER */}
-          <section className={`${card} p-4 md:p-4`}>
-            <div className="mb-4 flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
-                <Layers size={18} />
-              </span>
-              <div>
-                <h3 className="text-xs font-bold">Rincian Parameter Kinerja</h3>
-                <p className="text-[10px] text-slate-400">Nilai kontribusi setiap parameter terhadap Final Score</p>
+          <section className="group relative min-w-0 overflow-hidden rounded-3xl border border-blue-300/15 bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)] transition-all duration-300 hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.35)] motion-reduce:transition-none">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+            <div className="relative z-10">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
+                  <Layers size={18} />
+                </span>
+                <div>
+                  <h3 className="text-xs font-bold">Rincian Parameter Kinerja</h3>
+                  <p className="text-[10px] text-slate-400">Nilai kontribusi setiap parameter terhadap Final Score</p>
+                </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {parameterDetails.map((item) => {
-                const contribution = (item.value * item.weight) / 100;
-                const scoreColor = getScoreColor(item.value);
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {parameterDetails.map((item) => {
+                  const contribution = (item.value * item.weight) / 100;
+                  const scoreColor = getScoreColor(item.value);
 
-                return (
-                  <div key={item.key} className="group relative isolate min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition duration-300 hover:-translate-y-0.5 hover:border-white/20">
+                  return (
                     <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 -z-10 opacity-70 transition-opacity group-hover:opacity-100"
-                      style={{ background: `radial-gradient(circle at 100% 0%, ${item.color}26, transparent 55%)` }}
-                    />
-
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: item.color, backgroundColor: `${item.color}1F`, boxShadow: `inset 0 0 0 1px ${item.color}40` }}>
-                        <item.icon size={18} />
-                      </span>
-
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] font-semibold">{item.label}</p>
-                        <p className="text-[10px] text-slate-400">Bobot {item.weight}%</p>
-                      </div>
-
-                      <div className="text-right tabular-nums">
-                        <p className="text-lg font-extrabold leading-tight">
-                          {formatContribution(contribution)}
-                          <span className="text-[11px] font-medium text-slate-500">/{item.weight}</span>
-                        </p>
-                        <p className="text-[10px] font-semibold" style={{ color: scoreColor }}>
-                          {formatNumber(item.value)}%
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                      key={item.key}
+                      className="group relative isolate min-w-0 overflow-hidden rounded-2xl border border-blue-100/10 bg-gradient-to-br from-[#1B3455] via-[#152B48] to-[#10223B] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_10px_24px_-16px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-0.5 hover:border-blue-200/25 hover:shadow-[0_12px_26px_-16px_rgba(59,130,246,0.3)]"
+                    >
                       <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{
-                          width: `${Math.max(0, Math.min(item.value, 100))}%`,
-                          background: `linear-gradient(90deg, ${scoreColor}80, ${scoreColor})`,
-                          boxShadow: `0 0 10px ${scoreColor}80`,
-                        }}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -z-10 opacity-70 transition-opacity group-hover:opacity-100"
+                        style={{ background: `radial-gradient(circle at 100% 0%, ${item.color}26, transparent 55%)` }}
                       />
-                    </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] text-slate-300">{item.raw ?? "Rincian angka belum tersedia"}</p>
-                      <p className={`rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold ${item.change === null ? "text-slate-500" : changeColor(item.change)}`}>
-                        {item.change === null ? "Belum ada pembanding" : formatChange(item.change)}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: item.color, backgroundColor: `${item.color}1F`, boxShadow: `inset 0 0 0 1px ${item.color}40` }}>
+                          <item.icon size={18} />
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[11px] font-semibold">{item.label}</p>
+                          <p className="text-[10px] text-slate-400">Bobot {item.weight}%</p>
+                        </div>
+
+                        <div className="text-right tabular-nums">
+                          <p className="text-lg font-extrabold leading-tight">
+                            {formatContribution(contribution)}
+                            <span className="text-[11px] font-medium text-slate-500">/{item.weight}</span>
+                          </p>
+                          <p className="mt-1 inline-flex rounded-md border px-2 py-0.5 text-[10px] font-bold text-white" style={{ backgroundColor: `${scoreColor}26`, borderColor: `${scoreColor}55` }}>
+                            {formatNumber(item.value)}%
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full transition-all duration-700"
+                          style={{
+                            width: `${Math.max(0, Math.min(item.value, 100))}%`,
+                            background: `linear-gradient(90deg, ${scoreColor}80, ${scoreColor})`,
+                            boxShadow: `0 0 10px ${scoreColor}80`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] text-slate-300">{item.raw ?? "Rincian angka belum tersedia"}</p>
+                        <p className={`rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold ${item.change === null ? "text-slate-500" : changeColor(item.change)}`}>
+                          {item.change === null ? "Belum ada pembanding" : formatChange(item.change)}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </section>
 
           {/* 3. EVALUASI */}
-          <section className={`${card} p-4 md:p-4`}>
-            <div className="mb-4 flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
-                <Target size={18} />
-              </span>
-              <h3 className="text-xs font-bold">Evaluasi dan Rekomendasi</h3>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* SUDAH BAIK */}
-              <div className="rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent p-4">
-                <div className="flex items-center gap-2 text-emerald-300">
-                  <Award size={20} />
-                  <span className="text-[11px] font-bold">Sudah Baik</span>
-                </div>
-                <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang sudah mencapai target. Pertahankan performanya.</p>
-
-                <ul className="space-y-2 text-[11px] text-slate-300">
-                  {achievements.map((item) => (
-                    <li key={item.key} className="flex gap-2.5 rounded-xl bg-white/[0.04] p-3">
-                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
-                      <div className="min-w-0">
-                        <b className="text-white">
-                          {item.label} ({formatNumber(item.value)}%)
-                        </b>
-                        {item.raw && <span className="block">{item.raw}</span>}
-                      </div>
-                    </li>
-                  ))}
-
-                  {!achievements.length && <li className="rounded-xl bg-white/[0.04] p-3">Belum ada parameter yang mencapai {TARGET_SCORE}%.</li>}
-                </ul>
+          <section className="group relative min-w-0 overflow-hidden rounded-3xl border border-blue-300/15 bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)] transition-all duration-300 hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.35)] motion-reduce:transition-none">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+            <div className="relative z-10">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-300/20">
+                  <Target size={18} />
+                </span>
+                <h3 className="text-xs font-bold">Evaluasi dan Rekomendasi</h3>
               </div>
 
-              {/* PERBAIKI BULAN DEPAN */}
-              <div className="rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent p-4">
-                <div className="flex items-center gap-2 text-amber-300">
-                  <Target size={20} />
-                  <span className="text-[11px] font-bold">Perbaiki Bulan Depan</span>
-                </div>
-                <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang perlu ditingkatkan untuk memperbaiki skor kinerja.</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* SUDAH BAIK */}
+                <div className="rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-[#092B32] via-[#081D2B] to-[#071326] p-4">
+                  <div className="flex items-center gap-2 text-emerald-300">
+                    <Award size={20} />
+                    <span className="text-[11px] font-bold">Sudah Baik</span>
+                  </div>
+                  <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang sudah mencapai target. Pertahankan performanya.</p>
 
-                <ol className="space-y-2 text-[11px] text-slate-300">
-                  {improvements.map((item, index) => (
-                    <li key={item.key} className="flex gap-2.5 rounded-xl bg-white/[0.04] p-3">
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[10px] font-bold text-amber-200">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1">
+                  <ul className="space-y-2 text-[11px] text-slate-300">
+                    {achievements.map((item) => (
+                      <li key={item.key} className="flex gap-2.5 rounded-xl border border-white/[0.08] bg-[#10243D]/90 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]">
+                        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                        <div className="min-w-0">
                           <b className="text-white">
                             {item.label} ({formatNumber(item.value)}%)
                           </b>
-                          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">Potensi +{formatNumber(item.potential)} poin</span>
+                          {item.raw && <span className="block">{item.raw}</span>}
                         </div>
-                        {item.raw && <span className="block">{item.raw}</span>}
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    ))}
 
-                  {!improvements.length && <li className="rounded-xl bg-white/[0.04] p-3">Semua parameter sudah 100%. Pertahankan.</li>}
-                </ol>
+                    {!achievements.length && <li className="rounded-xl border border-white/[0.06] bg-[#071326]/75 p-3">Belum ada parameter yang mencapai {TARGET_SCORE}%.</li>}
+                  </ul>
+                </div>
+
+                {/* PERBAIKI BULAN DEPAN */}
+                <div className="rounded-2xl border border-amber-300/20 bg-gradient-to-br from-[#302711] via-[#1B1B25] to-[#071326] p-4">
+                  <div className="flex items-center gap-2 text-amber-300">
+                    <Target size={20} />
+                    <span className="text-[11px] font-bold">Perbaiki Bulan Depan</span>
+                  </div>
+                  <p className="mb-3 mt-1 text-[10px] leading-relaxed text-slate-400">Parameter yang perlu ditingkatkan untuk memperbaiki skor kinerja.</p>
+
+                  <ol className="space-y-2 text-[11px] text-slate-300">
+                    {improvements.map((item, index) => (
+                      <li key={item.key} className="flex gap-2.5 rounded-xl border border-white/[0.08] bg-[#10243D]/90 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]">
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[10px] font-bold text-amber-200">{index + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <b className="text-white">
+                              {item.label} ({formatNumber(item.value)}%)
+                            </b>
+                            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">Potensi +{formatNumber(item.potential)} poin</span>
+                          </div>
+                          {item.raw && <span className="block">{item.raw}</span>}
+                        </div>
+                      </li>
+                    ))}
+
+                    {!improvements.length && <li className="rounded-xl border border-white/[0.06] bg-[#071326]/75 p-3">Semua parameter sudah 100%. Pertahankan.</li>}
+                  </ol>
+                </div>
               </div>
             </div>
           </section>
 
           {/* 4. TREN + RIWAYAT */}
-          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 border-t border-white/10 pt-4 lg:grid-cols-2">
             {/* TREND CHART */}
-            <section className={`${card} flex min-w-0 flex-col p-3 sm:p-4`}>
-              <div className="mb-1 flex min-w-0 items-center gap-2">
-                <TrendingUp size={20} className="text-[#66C9F2]" />
+            <section className="flex min-w-0 flex-col group relative min-w-0 overflow-hidden rounded-3xl border border-blue-300/15 bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)] transition-all duration-300 hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.35)] motion-reduce:transition-none sm:p-5">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+              <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+                <div className="mb-3 flex min-w-0 items-center gap-2 border-b border-white/10 pb-3">
+                  <TrendingUp size={20} className="text-[#66C9F2]" />
 
-                <div>
-                  <h3 className="text-xs font-bold">Tren Final Score</h3>
-                  <p className="text-[10px] text-[#AFC2D8]">Perkembangan nilai akhir berdasarkan data yang tersedia</p>
+                  <div>
+                    <h3 className="text-xs font-bold">Tren Final Score</h3>
+                    <p className="text-[10px] text-[#AFC2D8]">Perkembangan nilai akhir berdasarkan data yang tersedia</p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="relative h-[230px] min-h-0 w-full min-w-0 sm:h-[270px] lg:h-[290px]">
-                <Chart type="area" height="100%" width="100%" options={chartOptions} series={chartSeries} />
+                <div className="relative min-h-0 w-full min-w-0 rounded-2xl border border-white/[0.07] bg-[#071426]/45 px-2 py-3 sm:px-3">
+                  <Chart type="area" height={260} width="100%" options={chartOptions} series={chartSeries} />
+                </div>
               </div>
             </section>
 
             {/* HISTORY */}
-            <section className={`${card} flex min-w-0 flex-col p-4`}>
-              <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <History size={20} className="text-[#66C9F2]" />
-                  <h3 className="text-xs font-bold">Riwayat Penilaian</h3>
+            <section className="flex min-w-0 flex-col group relative min-w-0 overflow-hidden rounded-3xl border border-blue-300/15 bg-gradient-to-br from-[#132F5C] via-[#0C1D3B] to-[#060D1F] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-20px_rgba(0,0,0,0.6)] transition-all duration-300 hover:border-blue-300/30 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.35)] motion-reduce:transition-none sm:p-5">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+              <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+                <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <History size={20} className="text-[#66C9F2]" />
+                    <h3 className="text-xs font-bold">Riwayat Penilaian</h3>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {performanceData.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllHistory((current) => !current)}
+                        className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold text-cyan-300 underline-offset-4 transition hover:text-cyan-200 hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
+                        aria-expanded={showAllHistory}
+                      >
+                        {showAllHistory ? "Tampilkan Ringkas" : "Lihat Semua"}
+                        {showAllHistory ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  {performanceData.length > 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllHistory((current) => !current)}
-                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold text-cyan-300 underline-offset-4 transition hover:text-cyan-200 hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
-                      aria-expanded={showAllHistory}
-                    >
-                      {showAllHistory ? "Tampilkan Ringkas" : "Lihat Semua"}
-                      {showAllHistory ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                    </button>
-                  )}
+                <div className="grid grid-cols-2 content-start items-start gap-2.5 sm:grid-cols-3">
+                  {historyItems.map((item) => {
+                    const period = item.period_key;
+                    const active = period === selectedPeriod;
+                    const historyScore = toPercent(item.final_score);
+                    const historyColor = getScoreColor(historyScore);
+                    return (
+                      <button
+                        key={period}
+                        type="button"
+                        onClick={() => {
+                          setSelectedYear(period.slice(0, 4));
+                          setSelectedMonth(period.slice(5, 7));
+                        }}
+                        aria-pressed={active}
+                        className={`group/history relative flex min-h-[76px] flex-col items-center justify-center overflow-hidden rounded-2xl border bg-[#0A1729] px-2.5 py-3 text-center transition-all duration-300 motion-reduce:transition-none ${
+                          active ? "scale-[1.02] bg-[#10213A]" : "hover:-translate-y-0.5 hover:bg-[#10213A]"
+                        }`}
+                        style={{
+                          borderColor: `${historyColor}${active ? "FF" : "B8"}`,
+                          boxShadow: active ? `0 0 0 1px ${historyColor}55, 0 0 18px ${historyColor}55, inset 0 0 16px ${historyColor}18` : `0 0 10px ${historyColor}30, inset 0 0 10px ${historyColor}0D`,
+                        }}
+                        title={`${getMonthName(period)} ${period.slice(0, 4)} — ${formatPercent(item.final_score)}`}
+                      >
+                        <p className="text-[11px] text-slate-400">
+                          {getShortMonth(period)} {period.slice(2, 4)}
+                        </p>
+
+                        <span aria-hidden="true" className="my-1 h-px w-8 rounded-full opacity-80" style={{ backgroundColor: historyColor, boxShadow: `0 0 8px ${historyColor}` }} />
+                        <p className="text-sm font-extrabold tabular-nums text-white">{formatPercent(item.final_score)}</p>
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-3 content-start items-start gap-2">
-                {historyItems.map((item) => {
-                  const period = item.period_key;
-                  const active = period === selectedPeriod;
-                  const historyScore = toPercent(item.final_score);
-                  const historyColor = getScoreColor(historyScore);
-                  return (
-                    <button
-                      key={period}
-                      type="button"
-                      onClick={() => {
-                        setSelectedYear(period.slice(0, 4));
-                        setSelectedMonth(period.slice(5, 7));
-                      }}
-                      aria-pressed={active}
-                      className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-3 text-center transition-all hover:-translate-y-0.5 hover:border-cyan-300/50"
-                      style={active ? { borderColor: historyColor, background: `linear-gradient(160deg, ${historyColor}33, transparent)`, boxShadow: `0 8px 20px -8px ${historyColor}` } : undefined}
-                    >
-                      <p className="text-[11px] text-slate-400">
-                        {getShortMonth(period)} {period.slice(2, 4)}
-                      </p>
-
-                      <p className="mt-1 text-xs font-extrabold tabular-nums" style={{ color: historyColor }}>
-                        {formatPercent(item.final_score)}
-                      </p>
-                    </button>
-                  );
-                })}
               </div>
             </section>
           </div>
 
           {/* 5. TOP 3 */}
-          <TopThree employees={topThree} periodLabel={`${getMonthName(selectedPeriod)} ${selectedYear}`} />
+          <div className="border-t border-white/10 pt-4">
+            <TopThree employees={topThree} periodLabel={`${getMonthName(selectedPeriod)} ${selectedYear}`} />
+          </div>
         </>
       )}
     </div>
