@@ -611,38 +611,41 @@ export default function PerformanceInput() {
 
           {/* PROGRESS */}
           <div className="col-span-3 min-w-0 xl:col-span-1">
-            <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+            <div className="mb-2 flex items-center justify-between gap-3 text-[10pt]">
               <span className="font-medium text-slate-200">
                 {filledCount} dari {rows.length} karyawan terisi
               </span>
               <span className="text-slate-400">{progress}%</span>
             </div>
+
             <div className="h-2.5 overflow-hidden rounded-full bg-[#234466]">
               <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400 transition-all" style={{ width: `${progress}%` }} />
             </div>
-            {errorCount > 0 && <p className="mt-2 text-xs text-rose-300">{errorCount} baris perlu diperiksa</p>}
+
+            {errorCount > 0 && <p className="mt-2 text-[12pt] text-rose-300">{errorCount} baris perlu diperiksa</p>}
           </div>
 
           {/* ACTIONS */}
           <div className="col-span-3 flex flex-wrap gap-2 xl:col-span-1 xl:justify-end">
             <button
               type="button"
-              onClick={() => setShowDeletePeriodConfirm(true)}
-              disabled={!period || !availablePeriods.includes(period) || deletingPeriod}
-              title="Hapus periode yang sedang dipilih"
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#DC2626] bg-[#B91C1C] px-3 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-950/30 transition hover:border-[#F87171] hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:border-[#3A506B] disabled:bg-[#263B54] disabled:text-[#8FA6BE] disabled:shadow-none"
-            >
-              <Trash2 size={15} />
-              Hapus Periode
-            </button>
-            <button
-              type="button"
               onClick={openAddPeriodModal}
               disabled={creatingPeriod}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/30 transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-[11pt] font-semibold text-white shadow-lg shadow-blue-950/30 transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus size={16} />
               Tambah Periode
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDeletePeriodConfirm(true)}
+              disabled={!period || !availablePeriods.includes(period) || deletingPeriod}
+              title="Hapus periode yang sedang dipilih"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#DC2626] bg-[#B91C1C] px-3 py-2.5 text-[11pt] font-semibold text-white shadow-lg shadow-red-950/30 transition hover:border-[#F87171] hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:border-[#3A506B] disabled:bg-[#263B54] disabled:text-[#8FA6BE] disabled:shadow-none"
+            >
+              <Trash2 size={15} />
+              Hapus Periode
             </button>
           </div>
         </section>
