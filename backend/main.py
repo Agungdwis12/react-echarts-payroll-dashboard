@@ -55,11 +55,9 @@ app.include_router(performance_router)
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origin_regex=r"https://dashboard-payroll-operations(-[a-z0-9-]+)?\.vercel\.app",
     allow_origins=[
-        # Frontend Production
-        "http://payroll-fastapi.vercel.app",
-        
-        # Local Development
+        "https://dashboard-payroll-operations.vercel.app",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5174",
