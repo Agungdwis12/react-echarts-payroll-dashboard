@@ -57,8 +57,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         # Frontend Production
-        "https://react-echarts-payroll-dashboard.vercel.app",
-
+        "https://react-echarts-payroll-dashboard-kappa.vercel.app",
+        
         # Local Development
         "http://localhost:5173",
         "http://127.0.0.1:5173",
