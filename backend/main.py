@@ -57,7 +57,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         # Frontend Production
-        "payroll-fastapi.vercel.app",
+        "http://payroll-fastapi.vercel.app",
         
         # Local Development
         "http://localhost:5173",
